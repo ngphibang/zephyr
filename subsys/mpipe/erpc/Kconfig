@@ -112,6 +112,25 @@ config MPIPE_ERPC_VID
 	  Carry the format calls of the video client elements over their eRPC
 	  channels.
 
+config MPIPE_ERPC_AUD
+	bool "eRPC channels for the audio transform client elements"
+	default y
+	depends on MPIPE_ERPC && MPIPE_AUD
+	help
+	  Carry the buffer, format and property calls of the audio transform
+	  client elements over their eRPC channels, with the MpipeAudFormat
+	  interface of mpipe_aud_format.erpc and the MpipeAudProperty
+	  interface of mpipe_aud_property.erpc.
+
+config MPIPE_ERPC_AUD_SERVER
+	bool "eRPC binding of the audio pipeline server"
+	depends on MPIPE_ERPC_SERVER && MPIPE_AUD_PIPELINE_SERVER
+	help
+	  Answer the buffer, format and property calls of the audio transform
+	  client elements of another core over eRPC with a pipeline server:
+	  the audio side of the eRPC binding of the pipeline server
+	  (MPIPE_ERPC_SERVER).
+
 config MPIPE_ERPC_VID_SERVER
 	bool "eRPC binding of the video pipeline server"
 	depends on MPIPE_ERPC_SERVER && MPIPE_VID_PIPELINE_SERVER
