@@ -79,6 +79,7 @@ static const char *const dump_media_names[] = {
 	[MPIPE_MEDIA_VIDEO] = "video",
 	[MPIPE_MEDIA_TENSOR] = "tensor",
 	[MPIPE_MEDIA_NN_RESULTS] = "nn-results",
+	[MPIPE_MEDIA_AUDIO_FFT] = "audio/fft",
 };
 /* clang-format on */
 BUILD_ASSERT(ARRAY_SIZE(dump_media_names) == MPIPE_MEDIA_END,
