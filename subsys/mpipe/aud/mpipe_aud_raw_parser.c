@@ -85,8 +85,7 @@ static int mpipe_aud_raw_parser_set_format(struct mpipe_aud_raw_parser *parser, 
 		parser->sample_rate = v;
 		break;
 	case MPIPE_PROP_AUD_RAW_PARSER_BITWIDTH:
-		if (v != MPIPE_AUD_BIT_WIDTH_16 && v != MPIPE_AUD_BIT_WIDTH_24 &&
-		    v != MPIPE_AUD_BIT_WIDTH_32) {
+		if (v != AUDIO_BIT_WIDTH_16 && v != AUDIO_BIT_WIDTH_24 && v != AUDIO_BIT_WIDTH_32) {
 			return -EINVAL;
 		}
 		parser->bit_width = v;
@@ -274,8 +273,8 @@ int mpipe_aud_raw_parser_init(struct mpipe_aud_raw_parser *parser, uint8_t id)
 	base->decide_buffer_pool = mpipe_aud_raw_parser_decide_buffer_pool;
 
 	parser->block = NULL;
-	parser->sample_rate = MPIPE_AUD_SAMPLE_RATE_48000;
-	parser->bit_width = MPIPE_AUD_BIT_WIDTH_16;
+	parser->sample_rate = AUDIO_SAMPLE_RATE_48000;
+	parser->bit_width = AUDIO_BIT_WIDTH_16;
 	parser->num_of_channel = 2;
 	parser->frame_interval = 10000;
 
@@ -318,8 +317,8 @@ static int mpipe_aud_raw_parser_dt_init(const struct mpipe_dt_element *dt)
 #define MPIPE_AUD_RAW_PARSER_DT_DEFINE(inst)                                                       \
 	__nocache struct k_mem_slab Z_MPIPE_AUD_DT_SLAB(DT_DRV_INST(inst));                        \
 	static struct mpipe_aud_raw_parser mpipe_aud_raw_parser_##inst;                            \
-	static const struct mpipe_aud_raw_parser_dt_config                                         \
-		mpipe_aud_raw_parser_dt_config_##inst = {                                          \
+	static const struct mpipe_aud_raw_parser_dt_config mpipe_aud_raw_parser_dt_config_##inst = \
+		{                                                                                  \
 			.slab = &Z_MPIPE_AUD_DT_SLAB(DT_DRV_INST(inst)),                           \
 			.sample_rate = DT_INST_PROP(inst, sample_rate),                            \
 			.bit_width = DT_INST_PROP(inst, bit_width),                                \
