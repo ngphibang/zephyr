@@ -77,6 +77,66 @@ config MPIPE_AUD_BUFFER_POOL_COUNT
 	  audible artifact rather than a dropped frame, so leave enough for the
 	  sink to keep its buffers primed.
 
+config MPIPE_AUD_BUFFER_POOL_CLIENT_NUM_MAX
+	int "Maximum number of buffers per audio transform client pool"
+	default 4
+	range 1 255
+	depends on MPIPE_RPC
+	help
+	  Upper bound on how many buffers one pad of an audio transform client
+	  allocates: what the server needs plus what the elements around it
+	  hold, as negotiated. A negotiation asking for more is refused.
+
+	  The buffers themselves are blocks of a memory slab, in a slice of
+	  MPIPE_AUD_BUFFER_POOL_CLIENT_POOL_SIZE bytes.
+
+config MPIPE_AUD_BUFFER_POOL_CLIENT_POOL_COUNT
+	int "Number of audio transform client pools"
+	default 2
+	range 1 16
+	depends on MPIPE_RPC
+	help
+	  How many client pools may exist: each audio transform client has
+	  two, one per pad. Each pool gets one slice of
+	  MPIPE_AUD_BUFFER_POOL_CLIENT_POOL_SIZE bytes at init; a pool that
+	  finds no slice left fails to start.
+
+config MPIPE_AUD_BUFFER_POOL_CLIENT_POOL_SIZE
+	int "Size of the slice of one audio transform client pool, in bytes"
+	default 16384
+	depends on MPIPE_RPC
+	help
+	  Memory one client pool lays its memory slab out in when its pipeline
+	  starts: the negotiated count times the block size of its format,
+	  rounded up to its alignment. A start that needs more fails.
+
+config MPIPE_AUD_BUFFER_POOL_CLIENT_ALIGN_MAX
+	int "Largest buffer alignment of the audio transform client pools"
+	default 256
+	depends on MPIPE_RPC
+	help
+	  Alignment of every slice, a power of two. A pool negotiated to a
+	  larger alignment, such as a larger server cache line, fails to
+	  start.
+
+config MPIPE_AUD_BUFFER_POOL_CLIENT_ZEPHYR_REGION
+	bool "Place the audio transform client buffers in a Zephyr memory-region"
+	depends on MPIPE_RPC
+	help
+	  The server reads the input buffers and writes the output buffers of
+	  the clients at the address the clients give it. Place the slices of
+	  the pools in the region, created from a 'zephyr,memory-region'
+	  compatible node, named by
+	  MPIPE_AUD_BUFFER_POOL_CLIENT_ZEPHYR_REGION_NAME: memory the server
+	  reaches at the same address as this core.
+
+config MPIPE_AUD_BUFFER_POOL_CLIENT_ZEPHYR_REGION_NAME
+	string "Name of the memory-region of the audio transform client buffers"
+	depends on MPIPE_AUD_BUFFER_POOL_CLIENT_ZEPHYR_REGION
+	help
+	  Name of the Zephyr memory-region (its zephyr,memory-region property)
+	  the slices are placed in.
+
 config MPIPE_AUD_I2S_CODEC_SINK_SET_OUTPUT_VOLUME
 	bool "Set codec output volume in the I2S codec sink"
 	help

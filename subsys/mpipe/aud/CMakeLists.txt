@@ -14,4 +14,9 @@ if(CONFIG_MPIPE_AUD)
     mpipe_aud_src.c
     mpipe_aud.c
   )
+
+  zephyr_library_sources_ifdef(CONFIG_MPIPE_RPC
+    mpipe_aud_buffer_pool_client.c
+    mpipe_aud_transform_client.c
+  )
 endif()

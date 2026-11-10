@@ -13,8 +13,10 @@
  * of each plugin. A client and its server carry both interfaces on one
  * endpoint, so each interface has a number of its own:
  *
- *   1  MpipeStream     (this file)
- *   2  MpipeVidFormat  (subsys/mpipe/erpc/vid/mpipe_vid_format.erpc)
+ *   1  MpipeStream        (this file)
+ *   2  MpipeVidFormat     (subsys/mpipe/erpc/vid/mpipe_vid_format.erpc)
+ *   3  MpipeAudFormat     (subsys/mpipe/erpc/aud/mpipe_aud_format.erpc)
+ *   5  MpipeAudProperty   (subsys/mpipe/erpc/aud/mpipe_aud_property.erpc)
  *
  * One endpoint carries the calls of one client element or of several. Each
  * element opens an instance on the server and names it in every call, so a

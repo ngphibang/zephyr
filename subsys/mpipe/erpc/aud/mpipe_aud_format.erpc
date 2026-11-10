@@ -1,0 +1,67 @@
+/*
+ * Copyright 2026 NXP
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
+ * RPC interface between the audio transform client elements and their servers
+ * on the remote core, for the buffers and the formats. The run-time
+ * properties go through subsys/mpipe/erpc/aud/mpipe_aud_property.erpc.
+ * Processing and the states go through the interface every client
+ * element uses, subsys/mpipe/erpc/mpipe_stream.erpc, which also lists the
+ * interface numbers. Both sides are generated from this file with erpcgen.
+ *
+ * The wire types are the interface's own: the clients convert them from and
+ * to struct audio_caps, and a server needs no Zephyr or mpipe header. The pad
+ * direction values are those of enum mpipe_rpc_pad_direction of the common
+ * interface, the format values those of AUDIO_FORMAT_*, and the instance is
+ * the one the element opened there.
+ */
+
+program mpipe_aud_format
+
+/* Mirrors struct audio_caps */
+struct mpipe_rpc_aud_caps {
+	uint8 min_total_channels;
+	uint8 max_total_channels;
+	uint32 supported_sample_rates;
+	uint32 supported_bit_widths;
+	uint8 min_num_buffers;
+	uint32 min_frame_interval;
+	uint32 max_frame_interval;
+	bool interleaved;
+	uint8 format;
+}
+
+/*
+ * Mirrors struct mpipe_aud_format; type is reserved in the IDL, hence the
+ * rename. It holds a pad direction value.
+ */
+struct mpipe_rpc_aud_format {
+	uint8 buf_type @name("type");   /* aud: buf_type */
+	uint8 format;
+	uint32 sample_rate;
+	uint32 bit_width;
+	uint32 channels;
+	uint32 frame_interval;
+	bool interleaved;
+	uint32 size;
+}
+
+/*
+ * A structure argument is declared as an array of one element: erpcgen then
+ * keeps it on the stack of the server, where it allocates a plain structure
+ * from the heap.
+ */
+@id(3)
+interface MpipeAudFormat {
+	@error_return(-5)
+	mpipe_aud_format_get_buf_caps(in uint32 instance, in uint8 direction, out uint8 min_buffers, out uint16 buf_align) -> int32
+	@error_return(-5)
+	mpipe_aud_format_get_caps(in uint32 instance, in uint8 direction, in uint8 ind, out mpipe_rpc_aud_caps[1] caps) -> int32
+	@error_return(-5)
+	mpipe_aud_format_set(in uint32 instance, inout mpipe_rpc_aud_format[1] fmt) -> int32
+	@error_return(-5)
+	mpipe_aud_format_transform_cap(in uint32 instance, in uint8 direction, in uint16 ind, in mpipe_rpc_aud_caps[1] caps, out mpipe_rpc_aud_caps[1] other_caps) -> int32
+}

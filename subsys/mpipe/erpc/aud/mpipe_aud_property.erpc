@@ -1,0 +1,26 @@
+/*
+ * Copyright 2026 NXP
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
+ * RPC interface through which the audio transform client elements set and
+ * read the run-time properties of the instance they opened on the remote
+ * core. Its number is listed in subsys/mpipe/erpc/mpipe_stream.erpc. Both
+ * sides are generated from this file with erpcgen.
+ */
+
+program mpipe_aud_property
+
+@id(5)
+interface MpipeAudProperty {
+	/*
+	 * key is an enum mpipe_aud_remote_prop value: -ENOTSUP for a key the
+	 * instance does not have, -EINVAL for a value out of its range
+	 */
+	@error_return(-5)
+	mpipe_aud_property_set(in uint32 instance, in uint32 key, in int32 value) -> int32
+	@error_return(-5)
+	mpipe_aud_property_get(in uint32 instance, in uint32 key, out int32 value) -> int32
+}
