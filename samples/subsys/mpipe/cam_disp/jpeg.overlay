@@ -1,0 +1,33 @@
+/*
+ * Copyright 2026 NXP
+ *
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/*
+ * For a source that gives JPEG frames, the video software generator for
+ * example: the JPEG decoder of the board, then a converter from the format
+ * the decoder outputs to one the panel takes.
+ */
+&frame_filter {
+	pixel-format = "JPEG";
+	width = <320>;
+	height = <160>;
+};
+
+&disp_sink {
+	sources = <&vid_convert>;
+};
+
+&{/pipeline} {
+	jpeg_decoder: vid-transform {
+		compatible = "zephyr,mpipe-vid-transform";
+		sources = <&frame_filter>;
+		device = <&jpegdec>;
+	};
+
+	vid_convert: vid-convert {
+		compatible = "zephyr,mpipe-vid-convert";
+		sources = <&jpeg_decoder>;
+	};
+};

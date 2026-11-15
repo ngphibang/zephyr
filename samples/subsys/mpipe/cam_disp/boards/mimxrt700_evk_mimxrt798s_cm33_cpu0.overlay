@@ -4,10 +4,13 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-/ {
-	chosen {
-		zephyr,jpegdec = &jpegdec;
-	};
+#include "../pipeline.dtsi"
+
+/* What the OV7670 gives and the panel takes */
+&frame_filter {
+	pixel-format = "RGBP";
+	width = <320>;
+	height = <240>;
 };
 
 /* The video buffers are taken from this memory */
