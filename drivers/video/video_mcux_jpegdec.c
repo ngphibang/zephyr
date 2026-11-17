@@ -489,10 +489,53 @@ static int mcux_jpegdec_transform_cap(const struct device *const dev,
 	return 0;
 }
 
+/*
+ * Give back the buffers that wait to be decoded: move them to the queues that
+ * video_dequeue() reads. A buffer left in an incoming queue after the stream
+ * stops would be decoded by the next stream, after the application has got it
+ * back.
+ */
+static int mcux_jpegdec_flush(const struct device *dev, bool cancel)
+{
+	struct mcux_jpegdec_data *data = dev->data;
+	struct video_buffer *vbuf;
+
+	if (!cancel) {
+		/* Wait until every pair of queued buffers has been decoded */
+		while (data->running ||
+		       (data->is_streaming && !k_fifo_is_empty(&data->m2m.in.fifo_in) &&
+			!k_fifo_is_empty(&data->m2m.out.fifo_in))) {
+			k_sleep(K_MSEC(1));
+		}
+
+		return 0;
+	}
+
+	/* The frame being decoded uses the heads of the two incoming queues */
+	while (data->running) {
+		k_sleep(K_MSEC(1));
+	}
+
+	k_mutex_lock(&data->lock, K_FOREVER);
+
+	while ((vbuf = k_fifo_get(&data->m2m.in.fifo_in, K_NO_WAIT)) != NULL) {
+		k_fifo_put(&data->m2m.in.fifo_out, vbuf);
+	}
+
+	while ((vbuf = k_fifo_get(&data->m2m.out.fifo_in, K_NO_WAIT)) != NULL) {
+		k_fifo_put(&data->m2m.out.fifo_out, vbuf);
+	}
+
+	k_mutex_unlock(&data->lock);
+
+	return 0;
+}
+
 static DEVICE_API(video, mcux_jpegdec_driver_api) = {
 	.set_format = mcux_jpegdec_set_fmt,
 	.get_format = mcux_jpegdec_get_fmt,
 	.set_stream = mcux_jpegdec_set_stream,
+	.flush = mcux_jpegdec_flush,
 	.get_caps = mcux_jpegdec_get_caps,
 	.transform_cap = mcux_jpegdec_transform_cap,
 	.enqueue = mcux_jpegdec_enqueue,
