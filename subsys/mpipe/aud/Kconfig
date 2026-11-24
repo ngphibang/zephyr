@@ -214,4 +214,14 @@ config MPIPE_AUD_I2S_CODEC_SINK_OUTPUT_VOLUME
 	  is 0 dB, each step is 1 dB and values up to and including 47 (0x2F)
 	  mute the output. The default of 106 is approximately -15 dB.
 
+config MPIPE_AUD_PIPELINE_SERVER
+	bool "Audio adapter of the pipeline server"
+	depends on MPIPE_PIPELINE_SERVER
+	help
+	  Serve an audio pipeline to an audio transform client on another
+	  core: the functions answering the calls of the client with a
+	  pipeline server, translating between the struct audio_caps the
+	  client speaks and the capabilities the served pipeline negotiates
+	  with.
+
 endif # MPIPE_AUD
