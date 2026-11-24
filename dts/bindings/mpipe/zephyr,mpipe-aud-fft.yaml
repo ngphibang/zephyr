@@ -1,0 +1,11 @@
+# Copyright 2026 NXP
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  Pipeline element turning each channel of a block of 32-bit PCM into its
+  spectrum, with no window and no overlap. The block length is the FFT
+  length, a power of two.
+
+compatible: "zephyr,mpipe-aud-fft"
+
+include: mpipe-element.yaml

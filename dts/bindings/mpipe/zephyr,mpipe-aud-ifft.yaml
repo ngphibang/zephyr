@@ -1,0 +1,11 @@
+# Copyright 2026 NXP
+# SPDX-License-Identifier: Apache-2.0
+
+description: |
+  Pipeline element turning the spectra of one or two channels back into a
+  block of 32-bit stereo PCM: each channel to its own side, a single channel
+  to both.
+
+compatible: "zephyr,mpipe-aud-ifft"
+
+include: mpipe-element.yaml

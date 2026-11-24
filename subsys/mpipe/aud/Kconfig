@@ -137,6 +137,37 @@ config MPIPE_AUD_BUFFER_POOL_CLIENT_ZEPHYR_REGION_NAME
 	  Name of the Zephyr memory-region (its zephyr,memory-region property)
 	  the slices are placed in.
 
+config MPIPE_AUD_FFT
+	bool "Audio FFT and inverse FFT elements"
+	default y if DT_HAS_ZEPHYR_MPIPE_AUD_FFT_ENABLED || DT_HAS_ZEPHYR_MPIPE_AUD_IFFT_ENABLED
+	help
+	  The fft element turns each channel of a block of 32-bit PCM into its
+	  spectrum (MPIPE_MEDIA_AUDIO_FFT), with no window and no overlap; the
+	  ifft element turns the spectra back into 32-bit stereo PCM. The
+	  block length is the FFT length, a power of two.
+
+if MPIPE_AUD_FFT
+
+config MPIPE_AUD_FFT_MAX_SIZE
+	int "Longest FFT, in samples"
+	default 1024
+	range 32 4096
+	help
+	  Longest block of one channel the elements transform. A power of
+	  two. The work memory of the transforms and the output blocks are
+	  sized for it.
+
+config MPIPE_AUD_FFT_BUF_NUM
+	int "Output blocks of the FFT elements"
+	default 4
+	range 1 32
+	help
+	  Output blocks shared by every fft and ifft element, used when the
+	  element downstream proposes no pool of its own. Each one holds the
+	  largest block of two channels of MPIPE_AUD_FFT_MAX_SIZE samples.
+
+endif # MPIPE_AUD_FFT
+
 config MPIPE_AUD_I2S_CODEC_SINK_SET_OUTPUT_VOLUME
 	bool "Set codec output volume in the I2S codec sink"
 	help
