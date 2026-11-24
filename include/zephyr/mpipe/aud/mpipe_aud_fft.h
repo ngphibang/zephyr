@@ -23,7 +23,8 @@
  * overlap: the block length is the FFT length, a power of two. The ifft
  * element turns the spectra of one or two channels back into a 32-bit
  * stereo PCM block: each channel to its own side, a single channel to both.
- * The transform is a radix-2 FFT in C, for any core.
+ * The transform is a radix-2 FFT in C, for any core, or the FFT of the Cadence
+ * NatureDSP library on the HiFi4 (MPIPE_AUD_DSP_LIBRARY Kconfig choice).
  * @{
  */
 
@@ -49,6 +50,7 @@ struct mpipe_aud_fft {
  * @param id Unique element identifier.
  *
  * @retval 0 Success.
+ * @retval -ENODEV The DSP library has no usable FFT length.
  */
 int mpipe_aud_fft_init(struct mpipe_aud_fft *fft, uint8_t id);
 
@@ -59,6 +61,7 @@ int mpipe_aud_fft_init(struct mpipe_aud_fft *fft, uint8_t id);
  * @param id Unique element identifier.
  *
  * @retval 0 Success.
+ * @retval -ENODEV The DSP library has no usable FFT length.
  */
 int mpipe_aud_ifft_init(struct mpipe_aud_fft *fft, uint8_t id);
 
