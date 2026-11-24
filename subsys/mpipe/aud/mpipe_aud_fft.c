@@ -19,6 +19,8 @@
 #include <zephyr/mpipe/aud/mpipe_aud.h>
 #include <zephyr/mpipe/aud/mpipe_aud_fft.h>
 
+#include "naturedsp/mpipe_aud_naturedsp.h"
+
 LOG_MODULE_REGISTER(mpipe_aud_fft, CONFIG_MPIPE_LOG_LEVEL);
 
 /* Most channels of a block: ifft writes them back to the two sides of a stereo block */
@@ -198,6 +200,45 @@ static void adhoc_inverse(uint32_t n, const float *bins, int32_t *pcm, uint32_t 
 	}
 }
 
+/* The transforms come from the NatureDSP library when it is selected, else from the C code above */
+static int aud_fft_lib_init(void)
+{
+	if (IS_ENABLED(CONFIG_MPIPE_AUD_DSP_LIBRARY_NATUREDSP)) {
+		return mpipe_aud_naturedsp_fft_init();
+	}
+
+	return adhoc_init();
+}
+
+static bool aud_fft_lib_size_ok(uint32_t n)
+{
+	if (IS_ENABLED(CONFIG_MPIPE_AUD_DSP_LIBRARY_NATUREDSP)) {
+		return mpipe_aud_naturedsp_fft_size_ok(n);
+	}
+
+	return adhoc_size_ok(n);
+}
+
+static void aud_fft_lib_forward(uint32_t n, const int32_t *pcm, uint32_t stride, float *bins)
+{
+	if (IS_ENABLED(CONFIG_MPIPE_AUD_DSP_LIBRARY_NATUREDSP)) {
+		mpipe_aud_naturedsp_fft_forward(n, pcm, stride, bins);
+		return;
+	}
+
+	adhoc_forward(n, pcm, stride, bins);
+}
+
+static void aud_fft_lib_inverse(uint32_t n, const float *bins, int32_t *pcm, uint32_t stride)
+{
+	if (IS_ENABLED(CONFIG_MPIPE_AUD_DSP_LIBRARY_NATUREDSP)) {
+		mpipe_aud_naturedsp_fft_inverse(n, bins, pcm, stride);
+		return;
+	}
+
+	adhoc_inverse(n, bins, pcm, stride);
+}
+
 static const struct mpipe_aud_fft *aud_fft_of(const struct mpipe_aud_transform *t)
 {
 	return CONTAINER_OF(t, const struct mpipe_aud_fft, base);
@@ -231,7 +272,7 @@ static int aud_fft_start(struct mpipe_aud_transform *t, uint32_t rate, uint32_t 
 	ARG_UNUSED(rate);
 	ARG_UNUSED(channels);
 
-	if (!adhoc_size_ok(samples)) {
+	if (!aud_fft_lib_size_ok(samples)) {
 		LOG_ERR("Blocks of %u samples: the FFT takes a power of two up to %u", samples,
 			AUD_FFT_MAX_SIZE);
 		return -EINVAL;
@@ -262,7 +303,8 @@ static void aud_fft_run(struct mpipe_aud_transform *t, const void *in, void *out
 
 		/* Channel ch is every channels-th sample, from sample ch */
 		for (uint8_t ch = 0U; ch < t->channels; ch++) {
-			adhoc_forward(n, &pcm[ch], t->channels, &bins[ch * 2U * AUD_FFT_BINS(n)]);
+			aud_fft_lib_forward(n, &pcm[ch], t->channels,
+					    &bins[ch * 2U * AUD_FFT_BINS(n)]);
 		}
 
 		return;
@@ -272,10 +314,10 @@ static void aud_fft_run(struct mpipe_aud_transform *t, const void *in, void *out
 	int32_t *pcm = out;
 
 	/* Left, then right from the second spectrum, or a copy of the left */
-	adhoc_inverse(n, bins, &pcm[0], AUD_FFT_MAX_CHANNELS);
+	aud_fft_lib_inverse(n, bins, &pcm[0], AUD_FFT_MAX_CHANNELS);
 
 	if (t->channels == AUD_FFT_MAX_CHANNELS) {
-		adhoc_inverse(n, &bins[2U * AUD_FFT_BINS(n)], &pcm[1], AUD_FFT_MAX_CHANNELS);
+		aud_fft_lib_inverse(n, &bins[2U * AUD_FFT_BINS(n)], &pcm[1], AUD_FFT_MAX_CHANNELS);
 	} else {
 		for (uint32_t i = 0U; i < n; i++) {
 			pcm[2U * i + 1U] = pcm[2U * i];
@@ -301,7 +343,7 @@ static int aud_fft_common_init(struct mpipe_aud_fft *fft, uint8_t id, bool inver
 
 	__ASSERT_NO_MSG(fft != NULL);
 
-	ret = adhoc_init();
+	ret = aud_fft_lib_init();
 	if (ret != 0) {
 		return -ENODEV;
 	}
