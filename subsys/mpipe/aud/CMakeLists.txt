@@ -44,6 +44,8 @@ if(CONFIG_MPIPE_AUD)
     zephyr_ld_options(-Wl,--no-relax)
   endif()
 
+  zephyr_library_sources_ifdef(CONFIG_MPIPE_AUD_PIPELINE_SERVER mpipe_aud_pipeline_server.c)
+
   zephyr_library_sources_ifdef(CONFIG_MPIPE_RPC
     mpipe_aud_buffer_pool_client.c
     mpipe_aud_transform_client.c
