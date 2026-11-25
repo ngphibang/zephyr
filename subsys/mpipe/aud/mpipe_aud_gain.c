@@ -18,6 +18,8 @@
 #include <zephyr/mpipe/aud/mpipe_aud.h>
 #include <zephyr/mpipe/aud/mpipe_aud_gain.h>
 
+#include "naturedsp/mpipe_aud_naturedsp.h"
+
 LOG_MODULE_REGISTER(mpipe_aud_gain, CONFIG_MPIPE_LOG_LEVEL);
 
 /* Gain percentage definitions */
@@ -104,6 +106,11 @@ static void apply_gain_32bit(struct net_buf *buffer, int32_t gain_fixed)
 {
 	int32_t *samples = (int32_t *)buffer->data;
 	size_t num_samples = mpipe_buffer_get_meta(buffer)->bytes_used / sizeof(int32_t);
+
+	if (IS_ENABLED(CONFIG_MPIPE_AUD_DSP_LIBRARY_NATUREDSP)) {
+		mpipe_aud_naturedsp_gain32(samples, num_samples, gain_fixed);
+		return;
+	}
 
 	for (size_t i = 0; i < num_samples; i++) {
 		/* Apply gain using fixed-point arithmetic with 64-bit intermediate */

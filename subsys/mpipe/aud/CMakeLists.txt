@@ -36,7 +36,8 @@ if(CONFIG_MPIPE_AUD)
       message(FATAL_ERROR "NatureDSP library ${NATUREDSP_LIB} not found: set NATUREDSP_LIB")
     endif()
 
-    zephyr_library_sources(naturedsp/mpipe_aud_naturedsp_fft.c)
+    zephyr_library_sources(naturedsp/mpipe_aud_naturedsp_gain.c)
+    zephyr_library_sources_ifdef(CONFIG_MPIPE_AUD_FFT naturedsp/mpipe_aud_naturedsp_fft.c)
     zephyr_library_include_directories(${NATUREDSP_DIR}/include)
     zephyr_link_libraries(${NATUREDSP_LIB})
     # GNU ld relaxation moves the aligned zero-overhead loops of the library

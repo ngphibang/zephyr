@@ -166,18 +166,22 @@ config MPIPE_AUD_FFT_BUF_NUM
 	  element downstream proposes no pool of its own. Each one holds the
 	  largest block of two channels of MPIPE_AUD_FFT_MAX_SIZE samples.
 
+endif # MPIPE_AUD_FFT
+
 choice MPIPE_AUD_DSP_LIBRARY
 	prompt "DSP library of the audio elements"
 	default MPIPE_AUD_DSP_LIBRARY_ADHOC
 	help
-	  The code that computes the transforms of the audio elements.
+	  The code that computes the gain of 32-bit PCM of the gain element and
+	  the transforms of the fft and ifft elements.
 
 config MPIPE_AUD_DSP_LIBRARY_NATUREDSP
 	bool "Cadence NatureDSP"
 	depends on SOC_MIMXRT798S_HIFI4
 	help
-	  fft_realf_ie and ifft_realf_ie of the Cadence NatureDSP library for
-	  HiFi4, from 32 points on. The library is not part of the tree: the
+	  vec_scale32x32 and vec_shift32x32 for the gain, fft_realf_ie and
+	  ifft_realf_ie from 32 points on for the transforms, of the Cadence
+	  NatureDSP library for HiFi4. The library is not part of the tree: the
 	  build takes it from NATUREDSP_DIR, a directory with include/ and
 	  libnaturedsp.a, or the archive NATUREDSP_LIB, from the environment
 	  or the CMake cache. Each length is checked against a known spectrum
@@ -186,11 +190,9 @@ config MPIPE_AUD_DSP_LIBRARY_NATUREDSP
 config MPIPE_AUD_DSP_LIBRARY_ADHOC
 	bool "Ad hoc C"
 	help
-	  A radix-2 float FFT in C, in the elements, for any core.
+	  Q16.16 multiply loops and a radix-2 float FFT in C, for any core.
 
 endchoice
-
-endif # MPIPE_AUD_FFT
 
 config MPIPE_AUD_I2S_CODEC_SINK_SET_OUTPUT_VOLUME
 	bool "Set codec output volume in the I2S codec sink"
