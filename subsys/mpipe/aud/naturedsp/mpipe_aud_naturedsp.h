@@ -19,6 +19,13 @@
 #include <stdint.h>
 
 /*
+ * Multiply n samples of 32-bit PCM in place by gain_fixed, a Q16.16 gain,
+ * saturating. A sample may differ from (x * gain) >> 16 by 2^(e + 1) at
+ * most, e being the exponent of the gain.
+ */
+void mpipe_aud_naturedsp_gain32(int32_t *samples, size_t n, int32_t gain_fixed);
+
+/*
  * Prepare the FFT once: twiddle tables, and a check of each length against a
  * known spectrum. Later calls do nothing. The work memory is shared: the
  * caller serializes the transforms.
