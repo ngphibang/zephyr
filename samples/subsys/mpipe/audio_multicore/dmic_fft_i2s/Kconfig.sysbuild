@@ -1,0 +1,38 @@
+# Copyright 2026 NXP
+# SPDX-License-Identifier: Apache-2.0
+
+source "share/sysbuild/Kconfig"
+
+# Audio format and gain. sysbuild.cmake hands them to the Cortex-M33,
+# which builds them in as DMIC_FFT_I2S_<name> (dmic_fft_i2s.cmake), and
+# the audio format to the HiFi4 image as well, so that both agree.
+
+config DMIC_FFT_I2S_SAMPLE_RATE
+	int "Sample rate, in Hz"
+	default 16000
+	help
+	  Rate the microphone is captured and the codec played back at. The
+	  MICFIL driver only captures at 16000 Hz.
+
+config DMIC_FFT_I2S_FRAME_INTERVAL_US
+	int "Duration of one audio block, in microseconds"
+	default 16000
+	help
+	  Each block holds DMIC_FFT_I2S_SAMPLE_RATE x this interval samples,
+	  which is also the length of the FFT: that count must be a power of
+	  two. The MICFIL driver takes 10000 to 100000 microseconds.
+
+config DMIC_FFT_I2S_GAIN_PERCENT
+	int "Gain of each gain stage, in percent"
+	default 800
+	range 0 10000
+	help
+	  The HiFi4 scales each sample by this factor before the FFT and
+	  again after the inverse FFT, and clamps the result to the 32-bit
+	  range each time. The microphone signal is quiet: the default
+	  amplifies it by 8 (18 dB) in each stage, 64 (36 dB) in all.
+
+	  The value is not built into the HiFi4 image: the Cortex-M33 sets
+	  both gains of the HiFi4 pipeline at startup, with the mpipe
+	  properties MPIPE_PROP_AUD_REMOTE_GAIN_PERCENT and
+	  MPIPE_PROP_AUD_REMOTE_OUT_GAIN_PERCENT.
