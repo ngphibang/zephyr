@@ -76,22 +76,33 @@ struct mpipe_aud_buffer_pool {
  * This function initializes the audio buffer pool with default
  * values and sets up the function pointers.
  *
+ * The pool hands its blocks over, through @ref mpipe_aud_buffer_pool_hand_over, to the
+ * memory slab it was given: an audio driver configured with that slab, as
+ * @c i2s_write() is, frees them itself.
+ *
  * @param pool Pointer to the buffer pool structure to initialize.
  */
 void mpipe_aud_buffer_pool_init(struct mpipe_buffer_pool *pool);
 
 /**
- * @brief Mark a block as handed to the audio driver.
+ * @brief Give the block of an audio buffer to the slab a driver frees it to.
  *
- * An audio driver that is given a block, as @c i2s_write() is, frees it to
- * the slab itself once it is done with it. A sink calls this before releasing
- * the buffer that wraps such a block, so that the pool does not free the
- * block a second time. A block never handed over, dropped by a queue for
- * instance, is freed by the pool when its buffer is released.
+ * A sink that queues a block to a driver which frees it itself, as
+ * @c i2s_write() frees to its memory slab, calls this first. When the block
+ * comes from @p slab, the pool lets go of it: releasing the buffer then frees
+ * only its header, and the block is the caller's to queue, or to free to
+ * @p slab if the driver refuses it. Otherwise nothing changes and the caller
+ * copies the payload instead.
  *
- * @param buf Buffer wrapping the block, from an audio buffer pool.
+ * @param buf Buffer whose block is given away.
+ * @param slab Memory slab the driver frees the block to.
+ *
+ * @retval 0 The block belongs to @p slab and is now the caller's.
+ * @retval -ENOTSUP The buffer is a view, has no pool, or its pool is not an
+ *         audio buffer pool.
+ * @retval -EXDEV The block comes from another slab.
  */
-void mpipe_aud_buffer_pool_hand_over(struct net_buf *buf);
+int mpipe_aud_buffer_pool_hand_over(struct net_buf *buf, const struct k_mem_slab *slab);
 
 /** @} */
 

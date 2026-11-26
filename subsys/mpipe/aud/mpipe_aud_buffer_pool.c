@@ -126,11 +126,6 @@ static int mpipe_aud_buffer_pool_config(struct mpipe_buffer_pool *pool,
 /* Address stored in the buffer metadata of a block the driver now owns */
 static uint8_t mpipe_aud_buffer_pool_handed_over;
 
-void mpipe_aud_buffer_pool_hand_over(struct net_buf *buf)
-{
-	mpipe_buffer_get_meta(buf)->priv = &mpipe_aud_buffer_pool_handed_over;
-}
-
 /* A free block of the slab, wrapped in an empty buffer */
 static int mpipe_aud_buffer_pool_acquire_buffer(struct mpipe_buffer_pool *pool,
 						struct net_buf **buf)
@@ -185,6 +180,37 @@ static int mpipe_aud_buffer_pool_release_buffer(struct mpipe_buffer_pool *pool, 
 
 	meta->priv = NULL;
 	meta->bytes_used = 0;
+
+	return 0;
+}
+
+/*
+ * A block of the slab the driver frees to is given away: neither release
+ * frees it then. The priv mark is read by this pool's release, the cleared
+ * driver_buf by the release of a source driving a capture device (dmic_src),
+ * which frees driver_buf. A pool is an audio pool when its release hook is
+ * the one above.
+ */
+int mpipe_aud_buffer_pool_hand_over(struct net_buf *buf, const struct k_mem_slab *slab)
+{
+	struct mpipe_aud_buffer_pool *aud_pool;
+	struct mpipe_buffer_meta *meta;
+
+	__ASSERT_NO_MSG(buf != NULL);
+
+	meta = mpipe_buffer_get_meta(buf);
+	if (slab == NULL || meta->parent != NULL || meta->pool == NULL ||
+	    meta->pool->release_buffer != mpipe_aud_buffer_pool_release_buffer) {
+		return -ENOTSUP;
+	}
+
+	aud_pool = (struct mpipe_aud_buffer_pool *)meta->pool;
+	if (aud_pool->mem_slab == NULL || aud_pool->mem_slab != slab) {
+		return -EXDEV;
+	}
+
+	meta->priv = &mpipe_aud_buffer_pool_handed_over;
+	meta->driver_buf = NULL;
 
 	return 0;
 }
