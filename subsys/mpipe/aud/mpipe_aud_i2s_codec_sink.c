@@ -284,21 +284,35 @@ static int mpipe_aud_i2s_codec_sink_set_caps(struct mpipe_sink *sink,
  * write timeout means the stream is ahead of the codec's clock: the block is
  * surplus and dropped.
  *
+ * The block's pool decides whether the driver may take the block itself: it
+ * hands it over when the block is one of the driver's slab, which the driver
+ * frees once sent, and the block is queued as is. Any other block, one of a
+ * transform client pool for instance, is copied into a block of that slab and
+ * stays with its own pool. A handed over block the driver refuses is freed
+ * here, as the pool no longer does.
+ *
  * Returns 1 when the block was queued, 0 when it was dropped, negative errno
  * when the driver is gone.
  */
+static int mpipe_aud_i2s_codec_sink_queue(struct mpipe_aud_i2s_codec_sink *sink,
+					  const struct net_buf *block, bool zero_copy,
+					  uint32_t bytes_used)
+{
+	if (zero_copy) {
+		return i2s_write(sink->i2s_dev, block->data, bytes_used);
+	}
+
+	return i2s_buf_write(sink->i2s_dev, block->data, bytes_used);
+}
+
 static int mpipe_aud_i2s_codec_sink_write(struct mpipe_aud_i2s_codec_sink *sink,
-					  const struct net_buf *block)
+					  struct net_buf *block)
 {
 	uint32_t bytes_used = mpipe_buffer_get_meta(block)->bytes_used;
+	bool zero_copy = (mpipe_aud_buffer_pool_hand_over(block, sink->mem_slab) == 0);
 	int ret;
 
-	ret = i2s_write(sink->i2s_dev, block->data, bytes_used);
-	if (ret == -EAGAIN) {
-		sink->dropped++;
-		LOG_DBG("I2S queue full, block dropped (%u so far)", sink->dropped);
-		return 0;
-	}
+	ret = mpipe_aud_i2s_codec_sink_queue(sink, block, zero_copy, bytes_used);
 	if (ret == -EIO && sink->started) {
 		sink->underruns++;
 		LOG_WRN("I2S underrun, restarting the stream (%u so far)", sink->underruns);
@@ -311,8 +325,18 @@ static int mpipe_aud_i2s_codec_sink_write(struct mpipe_aud_i2s_codec_sink *sink,
 		sink->count = 0;
 
 		if (ret == 0) {
-			ret = i2s_write(sink->i2s_dev, block->data, bytes_used);
+			ret = mpipe_aud_i2s_codec_sink_queue(sink, block, zero_copy, bytes_used);
 		}
+	}
+
+	if (ret < 0 && zero_copy) {
+		/* Refused: the block was handed over, so nobody else frees it */
+		k_mem_slab_free(sink->mem_slab, block->data);
+	}
+	if (ret == -EAGAIN) {
+		sink->dropped++;
+		LOG_DBG("I2S queue full, block dropped (%u so far)", sink->dropped);
+		return 0;
 	}
 	if (ret < 0) {
 		LOG_ERR("Failed to write data: %d", ret);
@@ -340,9 +364,8 @@ static int mpipe_aud_i2s_codec_sink_write(struct mpipe_aud_i2s_codec_sink *sink,
 }
 
 /*
- * Play the block: queued to the driver, which frees it once sent. A block
- * the driver was given is marked so that only its wrapper is released here;
- * one it refused goes back to the pool.
+ * Play the block. Its wrapper is released here; the block itself goes back to
+ * its pool, or was handed to the driver, which frees it once sent.
  */
 int mpipe_aud_i2s_codec_sink_process_fn(struct mpipe_pad *pad, struct net_buf *in_buf,
 					struct net_buf **out_buf)
@@ -358,9 +381,6 @@ int mpipe_aud_i2s_codec_sink_process_fn(struct mpipe_pad *pad, struct net_buf *i
 	*out_buf = NULL;
 
 	ret = mpipe_aud_i2s_codec_sink_write(aud_i2s_codec_sink, in_buf);
-	if (ret > 0) {
-		mpipe_aud_buffer_pool_hand_over(in_buf);
-	}
 
 	net_buf_unref(in_buf);
 
