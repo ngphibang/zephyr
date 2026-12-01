@@ -49,6 +49,10 @@ interface MpipeStream {
 	 * is the server's own: a server that runs one thing knows function 0
 	 * only. The instance returned goes with every later call of the
 	 * element, in this interface and in the one of its plugin.
+	 *
+	 * A function is opened by one client element: -EBUSY (-16) says that
+	 * another element has it open, -ENOENT (-2) that the server has no
+	 * such function.
 	 */
 	@error_return(-5)
 	mpipe_stream_open(in uint32 function, out uint32 instance) -> int32

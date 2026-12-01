@@ -110,17 +110,20 @@ struct mpipe_erpc_server;
 /**
  * @brief Create an eRPC server that answers with pipeline servers.
  *
- * The server answers the calls every client element makes. A client element
- * opens function @c n of the endpoint to reach @p pipelines[n]. One thread
- * serves every pipeline of the endpoint, one call at a time: pipelines that
- * must work at the same time take a server and an endpoint each.
+ * The server receives the calls every client element makes and passes them to
+ * an @ref mpipe_rpc_server, which answers them. A client element opens function
+ * @c n of the endpoint to reach @p pipelines[n], and one element only can have
+ * a function open. One thread serves every pipeline of the endpoint, one call
+ * at a time: pipelines that must work at the same time take a server and an
+ * endpoint each.
  *
  * The call returns once a client on the other core has bound the endpoint.
  *
  * Available with @kconfig{CONFIG_MPIPE_ERPC_SERVER}.
  *
  * @param pipelines The pipeline servers, which must remain valid.
- * @param num_pipelines Number of pipeline servers.
+ * @param num_pipelines Number of pipeline servers, at most
+ *                      @ref MPIPE_RPC_SERVER_MAX_PIPELINES.
  * @param ept_name Name of the endpoint, the one the client elements use.
  *
  * @return The server, or NULL when @kconfig{CONFIG_MPIPE_ERPC_SERVERS_NUM}
@@ -138,7 +141,7 @@ struct mpipe_erpc_server *mpipe_erpc_server_create(struct mpipe_pipeline_server 
  * @param server A server from mpipe_erpc_server_create().
  * @param instance Instance a client element opened.
  *
- * @return The pipeline server, NULL when the endpoint has no such instance.
+ * @return The pipeline server, NULL when no client element opened @p instance.
  */
 struct mpipe_pipeline_server *mpipe_erpc_server_get_pipeline(struct mpipe_erpc_server *server,
 							     uint32_t instance);
