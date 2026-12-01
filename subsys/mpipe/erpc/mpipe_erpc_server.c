@@ -12,91 +12,60 @@
 #include <zephyr/sys/util.h>
 
 #include <zephyr/mpipe/erpc/mpipe_erpc.h>
-#include <zephyr/mpipe/mpipe_element.h>
-#include <zephyr/mpipe/utils/mpipe_pipeline_server.h>
+#include <zephyr/mpipe/utils/mpipe_rpc_server.h>
 
 #include "mpipe_erpc_objects.h"
 
 LOG_MODULE_REGISTER(mpipe_erpc_server, CONFIG_MPIPE_LOG_LEVEL);
 
-/* The values mpipe_stream.erpc gives for the answers of a served source */
+/* The values mpipe_stream.erpc gives for the answers of the server */
 BUILD_ASSERT(EAGAIN == 11);
+BUILD_ASSERT(EBUSY == 16);
 BUILD_ASSERT(ENODATA == 61);
 
-/* An eRPC server and the pipeline servers it answers with */
+/* An eRPC server and the RPC server that answers its calls */
 struct mpipe_erpc_server {
 	erpc_server_t erpc_server;
-	struct mpipe_pipeline_server *const *pipelines;
-	uint32_t num_pipelines;
+	struct mpipe_rpc_server rpc_server;
 };
 
 struct mpipe_pipeline_server *mpipe_erpc_server_get_pipeline(struct mpipe_erpc_server *server,
 							     uint32_t instance)
 {
-	if (instance >= server->num_pipelines) {
-		return NULL;
-	}
-
-	return server->pipelines[instance];
+	return mpipe_rpc_server_get_pipeline(&server->rpc_server, instance);
 }
 
-/* Function n of the endpoint is pipeline n, and so is the instance */
+/* The handlers only carry the calls: what a call does is in the RPC server */
 static int32_t mpipe_erpc_server_open(void *ctx, uint32_t function, uint32_t *instance)
 {
-	*instance = function;
+	struct mpipe_erpc_server *server = ctx;
 
-	return (mpipe_erpc_server_get_pipeline(ctx, function) != NULL) ? 0 : -ENOENT;
+	return mpipe_rpc_server_open(&server->rpc_server, function, instance);
 }
 
 static int32_t mpipe_erpc_server_process(void *ctx, uint32_t instance, uint32_t in_buf,
 					 uint32_t in_sz, uint32_t out_buf, uint32_t out_cap,
 					 uint32_t *out_sz)
 {
-	struct mpipe_pipeline_server *pipeline = mpipe_erpc_server_get_pipeline(ctx, instance);
+	struct mpipe_erpc_server *server = ctx;
 
-	*out_sz = 0U;
-
-	if (pipeline == NULL) {
-		return -EINVAL;
-	}
-
-	/* A source client gives no input buffer: it takes what the pipeline produces */
-	if (in_buf == 0U) {
-		return mpipe_pipeline_server_produce(
-			pipeline, (void *)(uintptr_t)out_buf, out_cap, out_sz,
-			K_MSEC(CONFIG_MPIPE_ERPC_SERVER_PRODUCE_TIMEOUT_MS));
-	}
-
-	/* A sink client gives no output buffer */
-	if (out_buf == 0U) {
-		return mpipe_pipeline_server_process(pipeline, (void *)(uintptr_t)in_buf, in_sz,
-						     NULL, 0U, NULL);
-	}
-
-	return mpipe_pipeline_server_process(pipeline, (void *)(uintptr_t)in_buf, in_sz,
-					     (void *)(uintptr_t)out_buf, out_cap, out_sz);
+	return mpipe_rpc_server_process(&server->rpc_server, instance, in_buf, in_sz, out_buf,
+					out_cap, out_sz);
 }
 
 static int32_t mpipe_erpc_server_set_state(void *ctx, uint32_t instance, uint8_t transition)
 {
-	struct mpipe_pipeline_server *pipeline = mpipe_erpc_server_get_pipeline(ctx, instance);
+	struct mpipe_erpc_server *server = ctx;
 
-	if (pipeline == NULL) {
-		return -EINVAL;
-	}
-
-	return mpipe_pipeline_server_set_state(pipeline, MPIPE_STATE_TRANSITION_NEXT(transition));
+	return mpipe_rpc_server_set_state(&server->rpc_server, instance,
+					  (enum mpipe_state_change)transition);
 }
 
 static int32_t mpipe_erpc_server_eos(void *ctx, uint32_t instance)
 {
-	struct mpipe_pipeline_server *pipeline = mpipe_erpc_server_get_pipeline(ctx, instance);
+	struct mpipe_erpc_server *server = ctx;
 
-	if (pipeline == NULL) {
-		return -EINVAL;
-	}
-
-	return mpipe_pipeline_server_eos(pipeline);
+	return mpipe_rpc_server_eos(&server->rpc_server, instance);
 }
 
 struct mpipe_erpc_server *mpipe_erpc_server_create(struct mpipe_pipeline_server *const *pipelines,
@@ -113,7 +82,6 @@ struct mpipe_erpc_server *mpipe_erpc_server_create(struct mpipe_pipeline_server 
 	struct mpipe_erpc_server *server;
 	atomic_val_t index;
 
-	__ASSERT_NO_MSG(pipelines != NULL && num_pipelines > 0U);
 	__ASSERT_NO_MSG(ept_name != NULL);
 
 	index = atomic_inc(&used);
@@ -123,8 +91,8 @@ struct mpipe_erpc_server *mpipe_erpc_server_create(struct mpipe_pipeline_server 
 	}
 
 	server = &servers[index];
-	server->pipelines = pipelines;
-	server->num_pipelines = num_pipelines;
+	mpipe_rpc_server_init(&server->rpc_server, pipelines, num_pipelines,
+			      K_MSEC(CONFIG_MPIPE_ERPC_SERVER_PRODUCE_TIMEOUT_MS));
 
 	/* Returns once the client on the other core has bound the endpoint */
 	server->erpc_server = mpipe_erpc_objects_server_create(ept_name, &handler, server);
