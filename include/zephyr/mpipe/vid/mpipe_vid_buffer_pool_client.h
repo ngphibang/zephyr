@@ -38,6 +38,11 @@ struct mpipe_vid_buffer_pool_client {
 	struct mpipe_buffer_pool pool;
 	/** FIFO of the video buffers not wrapped in a net_buf at the moment */
 	struct k_fifo fifo;
+	/**
+	 * Set while the pool is being stopped and until it starts again: a video
+	 * buffer that comes back then is released, not recycled.
+	 */
+	atomic_t flushing;
 };
 
 /**
