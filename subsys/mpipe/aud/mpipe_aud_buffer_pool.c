@@ -59,7 +59,6 @@ static int mpipe_aud_buffer_pool_config(struct mpipe_buffer_pool *pool,
 					const struct mpipe_structure *config)
 {
 	struct mpipe_aud_buffer_pool *aud_pool = (struct mpipe_aud_buffer_pool *)pool;
-	int align = 0;
 	uint32_t required_align = 0;
 	uint8_t *slice;
 	uint8_t *base;
@@ -78,21 +77,7 @@ static int mpipe_aud_buffer_pool_config(struct mpipe_buffer_pool *pool,
 			    num_of_channel;
 	/* The address needs to be aligned to the size of the DMA transfer */
 	required_align = bit_width >> 3;
-
-	/* Decide alignment using LCM */
-	align = sys_lcm(AUD_BUFFER_POOL_BASE_ALIGN, required_align);
-
-	if (align == -1) {
-		LOG_ERR("Incompatible alignment requirements");
-		return -EINVAL;
-	} else if (align == 0 && required_align != 0) {
-		pool->config.align = required_align;
-	} else if (align != 0) {
-		pool->config.align = align;
-	} else {
-		/* Both are 0, use base alignment */
-		pool->config.align = AUD_BUFFER_POOL_BASE_ALIGN;
-	}
+	pool->config.align = MAX(AUD_BUFFER_POOL_BASE_ALIGN, required_align);
 
 	if (pool->config.size * pool->config.min_buffers > AUD_BUFFER_POOL_SIZE) {
 		LOG_ERR("%u blocks of %u bytes needed, the pool holds %u bytes",
