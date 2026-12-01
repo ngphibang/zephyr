@@ -32,6 +32,7 @@
 #include <zephyr/mpipe/base/mpipe_app_src.h>
 #include <zephyr/mpipe/base/mpipe_caps_filter.h>
 #include <zephyr/mpipe/utils/mpipe_pipeline_server.h>
+#include <zephyr/mpipe/utils/mpipe_rpc_server.h>
 #include <zephyr/mpipe/vid/mpipe_vid_overlay.h>
 #include <zephyr/mpipe/vid/mpipe_vid_pipeline_server.h>
 #include <zephyr/mpipe/vid/mpipe_vid_sink_client.h>
@@ -91,9 +92,18 @@ static int test_xform_enum_caps(struct mpipe_pad *pad, uint32_t index,
 
 static int test_xform_decide_buffer_pool(struct mpipe_transform *self, struct mpipe_dispatch *query)
 {
-	self->out_pool = query->pool;
+	int ret;
 
-	return (query->pool != NULL) ? 0 : -ENOMEM;
+	if (query->pool == NULL) {
+		return -ENOMEM;
+	}
+
+	ret = mpipe_buffer_pool_adopt(query->pool, &query->pool_cfg);
+	if (ret == 0) {
+		self->out_pool = query->pool;
+	}
+
+	return ret;
 }
 
 static int test_xform_process_fn(struct mpipe_pad *pad, struct net_buf *in_buf,
@@ -186,7 +196,14 @@ static void served_sink_cb(const struct net_buf *buf, void *user_data)
  */
 struct test_channel {
 	struct mpipe_rpc_channel channel;
-	struct mpipe_pipeline_server *server;
+	/* The server side: one pipeline server, opened by the channel */
+	struct mpipe_rpc_server rpc_server;
+	struct mpipe_pipeline_server *pipelines[1];
+	uint32_t instance;
+	/* How many times the channel connected to its server */
+	uint8_t opens;
+	/* The server cannot be reached */
+	bool open_fails;
 	/* The server no longer answers the state changes */
 	bool state_fails;
 };
@@ -255,45 +272,58 @@ static struct {
 /* How long a server with a source of its own waits for a buffer before it answers */
 #define TEST_PRODUCE_WAIT K_MSEC(20)
 
+static struct test_channel *test_channel_of(struct mpipe_rpc_channel *channel)
+{
+	return CONTAINER_OF(channel, struct test_channel, channel);
+}
+
+/* The pipeline server of the channel, for the format calls */
 static struct mpipe_pipeline_server *channel_server(struct mpipe_rpc_channel *channel)
 {
-	return CONTAINER_OF(channel, struct test_channel, channel)->server;
+	struct test_channel *test = test_channel_of(channel);
+
+	return mpipe_rpc_server_get_pipeline(&test->rpc_server, test->instance);
 }
 
 static int test_channel_open(struct mpipe_rpc_channel *channel)
 {
-	ARG_UNUSED(channel);
+	struct test_channel *test = test_channel_of(channel);
 
-	return 0;
+	if (test->open_fails) {
+		return -EIO;
+	}
+
+	test->opens++;
+
+	return mpipe_rpc_server_open(&test->rpc_server, 0, &test->instance);
 }
 
 static int test_channel_process(struct mpipe_rpc_channel *channel, uintptr_t in_buf, uint32_t in_sz,
 				uintptr_t out_buf, uint32_t out_cap, uint32_t *out_sz)
 {
-	/* No input: the client is a source and asks for the next buffer */
-	if (in_buf == 0U) {
-		return mpipe_pipeline_server_produce(channel_server(channel), (void *)out_buf,
-						     out_cap, out_sz, TEST_PRODUCE_WAIT);
-	}
+	struct test_channel *test = test_channel_of(channel);
 
-	return mpipe_pipeline_server_process(channel_server(channel), (void *)in_buf, in_sz,
-					     (void *)out_buf, out_cap, out_sz);
+	return mpipe_rpc_server_process(&test->rpc_server, test->instance, in_buf, in_sz, out_buf,
+					out_cap, out_sz);
 }
 
 static int test_channel_set_state(struct mpipe_rpc_channel *channel,
 				  enum mpipe_state_change transition)
 {
-	if (CONTAINER_OF(channel, struct test_channel, channel)->state_fails) {
+	struct test_channel *test = test_channel_of(channel);
+
+	if (test->state_fails) {
 		return -EIO;
 	}
 
-	return mpipe_pipeline_server_set_state(channel_server(channel),
-					       MPIPE_STATE_TRANSITION_NEXT(transition));
+	return mpipe_rpc_server_set_state(&test->rpc_server, test->instance, transition);
 }
 
 static int test_channel_eos(struct mpipe_rpc_channel *channel)
 {
-	return mpipe_pipeline_server_eos(channel_server(channel));
+	struct test_channel *test = test_channel_of(channel);
+
+	return mpipe_rpc_server_eos(&test->rpc_server, test->instance);
 }
 
 static const struct mpipe_rpc_channel_api test_channel_api = {
@@ -337,6 +367,17 @@ static const struct mpipe_vid_rpc_format_api test_format_api = {
 	.set_format = test_set_format,
 	.transform_cap = test_transform_cap,
 };
+
+/* Give a channel its server side: an RPC server with the one pipeline server */
+static void test_channel_bind(struct test_channel *test, struct mpipe_pipeline_server *server)
+{
+	test->pipelines[0] = server;
+	test->opens = 0;
+	test->open_fails = false;
+	mpipe_rpc_server_init(&test->rpc_server, test->pipelines, ARRAY_SIZE(test->pipelines),
+			      TEST_PRODUCE_WAIT);
+	mpipe_rpc_channel_init(&test->channel, &test_channel_api);
+}
 
 static void frame_caps(struct mpipe_structure *caps, uint32_t pixfmt)
 {
@@ -382,8 +423,7 @@ static void build_transform_side(void)
 	zassert_ok(mpipe_pipeline_server_init(&xf.server, &xf.served, &xf.served_src,
 					      &xf.served_sink));
 
-	xf.channel.server = &xf.server;
-	mpipe_rpc_channel_init(&xf.channel.channel, &test_channel_api);
+	test_channel_bind(&xf.channel, &xf.server);
 
 	zassert_ok(mpipe_pipeline_init(&xf.pipeline, PIPE_ID));
 	zassert_ok(mpipe_app_src_init(&xf.app_src, SRC_ID));
@@ -430,8 +470,7 @@ static void build_sink_side(void)
 	/* The pipeline ends in a sink of its own: the server is given no application sink */
 	zassert_ok(mpipe_pipeline_server_init(&sk.server, &sk.served, &sk.served_src, NULL));
 
-	sk.channel.server = &sk.server;
-	mpipe_rpc_channel_init(&sk.channel.channel, &test_channel_api);
+	test_channel_bind(&sk.channel, &sk.server);
 
 	zassert_ok(mpipe_pipeline_init(&sk.pipeline, PIPE_ID));
 	zassert_ok(mpipe_app_src_init(&sk.app_src, SRC_ID));
@@ -468,8 +507,7 @@ static void build_two_clients(void)
 		zassert_ok(mpipe_pipeline_server_init(&served->server, &served->pipeline,
 						      &served->app_src, &served->app_sink));
 
-		served->channel.server = &served->server;
-		mpipe_rpc_channel_init(&served->channel.channel, &test_channel_api);
+		test_channel_bind(&served->channel, &served->server);
 	}
 
 	zassert_ok(mpipe_pipeline_init(&two.pipeline, PIPE_ID));
@@ -510,8 +548,7 @@ static void build_source_side(void)
 	 */
 	zassert_ok(mpipe_pipeline_server_init(&sc.server, &sc.served, NULL, &sc.served_sink));
 
-	sc.channel.server = &sc.server;
-	mpipe_rpc_channel_init(&sc.channel.channel, &test_channel_api);
+	test_channel_bind(&sc.channel, &sc.server);
 
 	zassert_ok(mpipe_pipeline_init(&sc.pipeline, PIPE_ID));
 	zassert_ok(mpipe_vid_src_client_init(
@@ -624,6 +661,70 @@ ZTEST(test_remote, test_transform)
 	zassert_false(xf.server.negotiated);
 }
 
+/*
+ * Nothing upstream of the clients adopts the pool they offer, so each client
+ * starts its own when the pools of its pipeline start, not at its first buffer.
+ * Nobody wrote into such a pool: it has what it requires, one buffer at least.
+ */
+ZTEST(test_remote, test_client_pools_start_with_the_pipeline)
+{
+	const struct mpipe_buffer_pool *xf_pool = &xf.client.in_pool.pool;
+	const struct mpipe_buffer_pool *sk_pool = &sk.client.in_pool.pool;
+
+	zassert_ok(
+		mpipe_element_set_state((struct mpipe_element *)&xf.pipeline, MPIPE_STATE_PAUSED));
+	zassert_true(xf_pool->started, "the transform client's input pool");
+	zassert_true(xf_pool->req_config.min_buffers >= 1U);
+	zassert_equal(xf_pool->config.min_buffers, xf_pool->req_config.min_buffers,
+		      "a pool nobody adopted has %u buffers", xf_pool->config.min_buffers);
+
+	zassert_ok(
+		mpipe_element_set_state((struct mpipe_element *)&sk.pipeline, MPIPE_STATE_PAUSED));
+	zassert_true(sk_pool->started, "the sink client's input pool");
+	zassert_true(sk_pool->req_config.min_buffers >= 1U);
+	zassert_equal(sk_pool->config.min_buffers, sk_pool->req_config.min_buffers,
+		      "a pool nobody adopted has %u buffers", sk_pool->config.min_buffers);
+
+	zassert_ok(
+		mpipe_element_set_state((struct mpipe_element *)&xf.pipeline, MPIPE_STATE_READY));
+	zassert_ok(
+		mpipe_element_set_state((struct mpipe_element *)&sk.pipeline, MPIPE_STATE_READY));
+	zassert_false(xf.client.in_pool.pool.started);
+	zassert_false(sk.client.in_pool.pool.started);
+}
+
+/*
+ * A client offers its input pool with what the pool requires and the size of
+ * the negotiated format, so that an element upstream can take its buffers from
+ * it and give it the count.
+ */
+ZTEST(test_remote, test_a_client_offers_its_pool_with_its_count)
+{
+	struct mpipe_transform *transform = (struct mpipe_transform *)&xf.client;
+	struct mpipe_sink *sink = (struct mpipe_sink *)&sk.client;
+	struct mpipe_dispatch query = {.type = MPIPE_DISPATCH_BUFFER_POOL};
+
+	zassert_ok(
+		mpipe_element_set_state((struct mpipe_element *)&xf.pipeline, MPIPE_STATE_PAUSED));
+	zassert_ok(transform->propose_buffer_pool(transform, &query));
+	zassert_equal_ptr(query.pool, &xf.client.in_pool.pool);
+	zassert_equal(query.pool_cfg.min_buffers, query.pool->req_config.min_buffers);
+	zassert_equal(query.pool_cfg.size, query.pool->config.size);
+	zassert_true(query.pool_cfg.size >= TEST_FRAME, "the offer has no size");
+
+	query = (struct mpipe_dispatch){.type = MPIPE_DISPATCH_BUFFER_POOL};
+	zassert_ok(
+		mpipe_element_set_state((struct mpipe_element *)&sk.pipeline, MPIPE_STATE_PAUSED));
+	zassert_ok(sink->propose_buffer_pool(sink, &query));
+	zassert_equal_ptr(query.pool, &sk.client.in_pool.pool);
+	zassert_equal(query.pool_cfg.min_buffers, query.pool->req_config.min_buffers);
+
+	zassert_ok(
+		mpipe_element_set_state((struct mpipe_element *)&xf.pipeline, MPIPE_STATE_READY));
+	zassert_ok(
+		mpipe_element_set_state((struct mpipe_element *)&sk.pipeline, MPIPE_STATE_READY));
+}
+
 ZTEST(test_remote, test_transform_replay)
 {
 	for (uint8_t run = 0; run < 3U; run++) {
@@ -690,6 +791,40 @@ ZTEST(test_remote, test_transform_stop_without_server)
 	transform_one(2);
 	zassert_ok(mpipe_element_set_state(pipeline, MPIPE_STATE_READY));
 	zassert_equal(state_of(&xf.served), MPIPE_STATE_READY);
+}
+
+/* An element is initialized without its server, and connects when its pipeline first starts */
+ZTEST(test_remote, test_channel_opens_on_the_first_start)
+{
+	struct mpipe_element *pipeline = (struct mpipe_element *)&xf.pipeline;
+
+	zassert_equal(xf.channel.opens, 0, "the init of the element called the server");
+	zassert_equal(sk.channel.opens, 0, "the init of the element called the server");
+	zassert_equal(sc.channel.opens, 0, "the init of the element called the server");
+
+	for (uint8_t run = 0; run < 2U; run++) {
+		zassert_ok(mpipe_element_set_state(pipeline, MPIPE_STATE_PLAYING));
+		transform_one(run);
+		zassert_ok(mpipe_element_set_state(pipeline, MPIPE_STATE_READY));
+		zassert_equal(xf.channel.opens, 1, "run %u: the channel connected %u times", run,
+			      xf.channel.opens);
+	}
+}
+
+/* A server that cannot be reached fails the start, and the next start tries again */
+ZTEST(test_remote, test_unreachable_server_fails_the_start)
+{
+	struct mpipe_element *pipeline = (struct mpipe_element *)&xf.pipeline;
+
+	xf.channel.open_fails = true;
+	zassert_equal(mpipe_element_set_state(pipeline, MPIPE_STATE_PLAYING), -EIO,
+		      "the pipeline started without its server");
+	zassert_equal(state_of(&xf.pipeline), MPIPE_STATE_READY);
+
+	xf.channel.open_fails = false;
+	zassert_ok(mpipe_element_set_state(pipeline, MPIPE_STATE_PLAYING));
+	transform_one(1);
+	zassert_ok(mpipe_element_set_state(pipeline, MPIPE_STATE_READY));
 }
 
 ZTEST(test_remote, test_transform_refused_format)
@@ -788,6 +923,37 @@ ZTEST(test_remote, test_source)
 		mpipe_element_set_state((struct mpipe_element *)&sc.pipeline, MPIPE_STATE_READY));
 	zassert_equal(state_of(&sc.served), MPIPE_STATE_READY);
 	zassert_false(sc.server.negotiated);
+}
+
+/* A buffer of the other core is stamped when it reaches the client's pipeline */
+ZTEST(test_remote, test_source_timestamp)
+{
+	struct net_buf *buf;
+	uint64_t pushed;
+	uint64_t pts;
+	uint64_t last = 0;
+
+	zassert_ok(
+		mpipe_element_set_state((struct mpipe_element *)&sc.pipeline, MPIPE_STATE_PLAYING));
+
+	for (uint8_t i = 0; i < TEST_BUFS; i++) {
+		/* The running time moves on, so that every bound below tells something */
+		k_msleep(5);
+		pushed = mpipe_pipeline_running_time(&sc.pipeline);
+		push_frame(&sc.served_src, i);
+		zassert_ok(mpipe_app_sink_pull(&sc.app_sink, &buf, TEST_TIMEOUT), "no frame");
+		pts = mpipe_buffer_get_meta(buf)->pts;
+		net_buf_unref(buf);
+
+		zassert_true(pts >= pushed, "frame %u stamped before the server had it", i);
+		zassert_true(pts <= mpipe_pipeline_running_time(&sc.pipeline),
+			     "frame %u stamped in the future", i);
+		zassert_true(pts > last, "frame %u not stamped after the one before", i);
+		last = pts;
+	}
+
+	zassert_ok(
+		mpipe_element_set_state((struct mpipe_element *)&sc.pipeline, MPIPE_STATE_READY));
 }
 
 ZTEST(test_remote, test_source_stop_while_waiting)
