@@ -17,6 +17,8 @@ static int mpipe_vid_buffer_pool_client_start(struct mpipe_buffer_pool *pool)
 {
 	struct mpipe_vid_buffer_pool_client *zbpc = (struct mpipe_vid_buffer_pool_client *)pool;
 
+	atomic_set(&zbpc->flushing, 0);
+
 	for (uint8_t i = 0; i < pool->config.min_buffers; i++) {
 		struct video_buffer *vbuf = video_buffer_aligned_alloc(
 			pool->config.size, pool->config.align, K_NO_WAIT);
@@ -40,6 +42,8 @@ static int mpipe_vid_buffer_pool_client_stop(struct mpipe_buffer_pool *pool)
 	struct video_buffer *vbuf;
 
 	/* A buffer still in flight is released when it comes back, see the release hook */
+	atomic_set(&zbpc->flushing, 1);
+
 	while ((vbuf = k_fifo_get(&zbpc->fifo, K_NO_WAIT)) != NULL) {
 		(void)video_buffer_release(vbuf);
 	}
@@ -106,7 +110,7 @@ static int mpipe_vid_buffer_pool_client_release_buffer(struct mpipe_buffer_pool 
 	}
 
 	/* The pool stopped while this buffer was in flight: nothing recycles it */
-	if (!pool->started) {
+	if (atomic_get(&zbpc->flushing) != 0) {
 		return video_buffer_release(vbuf);
 	}
 

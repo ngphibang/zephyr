@@ -21,6 +21,7 @@
  */
 
 #include <zephyr/device.h>
+#include <zephyr/sys/atomic.h>
 
 #include <zephyr/mpipe/mpipe_buffer.h>
 #include <zephyr/mpipe/aud/mpipe_aud.h>
@@ -50,6 +51,11 @@ struct mpipe_aud_buffer_pool {
 	 * same Kconfig that sizes the pool, so the table needs no allocation.
 	 */
 	void *blocks[CONFIG_MPIPE_AUD_BUFFER_POOL_NUM_MAX];
+	/**
+	 * Set while the pool is being stopped and until it starts again: a read
+	 * of the device that fails then reports the stop, not an error.
+	 */
+	atomic_t flushing;
 };
 
 /**

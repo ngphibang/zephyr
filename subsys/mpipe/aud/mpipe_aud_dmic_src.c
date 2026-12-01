@@ -108,7 +108,7 @@ static int mpipe_aud_dmic_src_acquire_buffer(struct mpipe_buffer_pool *pool,
 	 */
 	err = dmic_read(aud_pool->aud_dev, 0, &mem_block, &bytes_used, DMIC_READ_TIMEOUT_MS);
 	if (err < 0) {
-		if (!pool->started) {
+		if (atomic_get(&aud_pool->flushing) != 0) {
 			return -EPIPE;
 		}
 
@@ -152,7 +152,7 @@ static int mpipe_aud_dmic_src_acquire_buffer(struct mpipe_buffer_pool *pool,
 	 * thread sat in dmic_read(). Report the flush, which the pipeline
 	 * expects, rather than a failure it would publish as an error.
 	 */
-	if (!pool->started) {
+	if (atomic_get(&aud_pool->flushing) != 0) {
 		return -EPIPE;
 	}
 
@@ -169,8 +169,12 @@ static int mpipe_aud_dmic_src_stop(struct mpipe_buffer_pool *pool)
 	struct mpipe_aud_buffer_pool *aud_pool =
 		CONTAINER_OF(pool, struct mpipe_aud_buffer_pool, pool);
 
+	/* A read that fails from now on is the stop, see the acquire function */
+	atomic_set(&aud_pool->flushing, 1);
+
 	if (dmic_trigger(aud_pool->aud_dev, DMIC_TRIGGER_STOP) < 0) {
 		LOG_ERR("Unable to stop capture (interface)");
+		atomic_set(&aud_pool->flushing, 0);
 		return -EIO;
 	}
 
@@ -181,6 +185,8 @@ static int mpipe_aud_dmic_src_start(struct mpipe_buffer_pool *pool)
 {
 	struct mpipe_aud_buffer_pool *aud_pool =
 		CONTAINER_OF(pool, struct mpipe_aud_buffer_pool, pool);
+
+	atomic_set(&aud_pool->flushing, 0);
 
 	/* Stream on */
 	if (dmic_trigger(aud_pool->aud_dev, DMIC_TRIGGER_START) < 0) {
