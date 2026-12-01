@@ -65,24 +65,12 @@ static int mpipe_src_client_decide_buffer_pool(struct mpipe_src *self, struct mp
 	const struct mpipe_buffer_pool_config *asked =
 		(query->pool != NULL) ? &query->pool->config : &query->pool_cfg;
 	struct mpipe_buffer_pool_config *config = &self->pool->config;
-	int align;
 
 	/* What downstream holds comes on top of what the server needs */
 	config->min_buffers = (uint8_t)MIN(
 		(uint32_t)self->pool->req_config.min_buffers + asked->min_buffers, UINT8_MAX);
 
-	align = sys_lcm(asked->align, config->align);
-	if (align == -1) {
-		return -EINVAL;
-	}
-
-	if (align != 0) {
-		config->align = (uint16_t)align;
-	} else if (asked->align != 0U) {
-		config->align = asked->align;
-	} else {
-		/* Neither side asks for an alignment */
-	}
+	config->align = MAX(config->align, asked->align);
 
 	return 0;
 }
