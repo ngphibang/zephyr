@@ -83,7 +83,8 @@ static void raw_parser_before(void *f)
 		   "pool configure failed");
 	zassert_equal(fix->parser.base.out_pool->config.size, BLOCK_SIZE, "block size");
 	zassert_equal(fix->parser.base.out_pool->config.min_buffers, SLAB_BLOCKS, "block count");
-	zassert_equal(mpipe_buffer_pool_start(fix->parser.base.out_pool), -ENOSYS);
+	(void)mpipe_buffer_pool_start(fix->parser.base.out_pool);
+	zassert_true(fix->parser.base.out_pool->started, "the pool is not started");
 
 	/* A bin records the state its children reach; here the test does */
 	zassert_ok(element(fix)->change_state(element(fix), MPIPE_STATE_CHANGE_READY_TO_PAUSED));
