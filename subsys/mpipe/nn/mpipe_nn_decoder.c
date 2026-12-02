@@ -469,18 +469,23 @@ static int nn_decoder_set_property(struct mpipe_object *obj, uint32_t key, const
 {
 	struct mpipe_nn_decoder *decode = (struct mpipe_nn_decoder *)obj;
 
-	if (val == NULL) {
-		return -EINVAL;
-	}
-
 	switch (key) {
 	case MPIPE_PROP_NN_DECODER_TYPE:
-		decode->decode_type = *(const uint8_t *)val;
+		if (POINTER_TO_UINT(val) > UINT8_MAX) {
+			return -EINVAL;
+		}
+		decode->decode_type = (uint8_t)POINTER_TO_UINT(val);
 		return 0;
 	case MPIPE_PROP_NN_DECODER_THRESHOLD:
+		if (val == NULL) {
+			return -EINVAL;
+		}
 		decode->threshold = *(const float *)val;
 		return 0;
 	case MPIPE_PROP_NN_DECODER_NMS_IOU:
+		if (val == NULL) {
+			return -EINVAL;
+		}
 		decode->nms_iou = *(const float *)val;
 		return 0;
 	default:
@@ -562,7 +567,6 @@ int mpipe_nn_decoder_init(struct mpipe_nn_decoder *decode, uint8_t id)
 		.size = sizeof(struct mpipe_nn_results),
 		.align = 1,
 		.min_buffers = CONFIG_MPIPE_NN_DECODER_POOL_NUM,
-		.max_buffers = CONFIG_MPIPE_NN_DECODER_POOL_NUM,
 	};
 
 	mpipe_buffer_pool_init(&decode->out_pool);
