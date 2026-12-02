@@ -26,37 +26,49 @@ static int mpipe_vid_transform_process_fn(struct mpipe_pad *pad, struct net_buf 
 		CONTAINER_OF(pad->object.container, struct mpipe_transform, element.object);
 	struct mpipe_vid_transform *vid_transform = (struct mpipe_vid_transform *)transform;
 	struct mpipe_buffer_pool *out_pool = &vid_transform->vid_obj_out.pool.pool;
-	struct video_buffer *in_vbuf;
+	struct video_buffer *in_vbuf = mpipe_buffer_get_meta(in_buf)->driver_buf;
 	uint64_t pts = mpipe_buffer_get_meta(in_buf)->pts;
+	bool imported = false;
 
-	/* TODO: Ensure net_buf meta's driver_buf is always a video buffer */
-	if (mpipe_buffer_get_meta(in_buf)->driver_buf == NULL) {
+	/*
+	 * An input from a video pool is a video buffer already. Any other one is
+	 * plain memory, which the device takes once it is imported as one.
+	 */
+	if (in_vbuf == NULL) {
 		in_vbuf = video_import_buffer(in_buf->data, in_buf->size);
-	} else {
-		in_vbuf = mpipe_buffer_get_meta(in_buf)->driver_buf;
+		if (in_vbuf == NULL) {
+			LOG_ERR("No video buffer left to import the input");
+			net_buf_unref(in_buf);
+			return -ENOBUFS;
+		}
+		imported = true;
 	}
 	in_vbuf->bytesused = mpipe_buffer_get_meta(in_buf)->bytes_used;
 
 	/* Enqueue input buffer */
 	in_vbuf->type = VIDEO_BUF_TYPE_INPUT;
-	if (video_enqueue(vid_transform->vid_obj_in.vdev, in_vbuf) != 0) {
-		LOG_ERR("Failed to enqueue input buffer");
-		net_buf_unref(in_buf);
-		return -EIO;
-	}
-
-	/* Dequeue an input buffer, blocking */
-	struct video_buffer *vbuf = &(struct video_buffer){.type = vid_transform->vid_obj_in.type};
-
-	ret = video_dequeue(vid_transform->vid_obj_in.vdev, &vbuf, K_FOREVER);
+	ret = video_enqueue(vid_transform->vid_obj_in.vdev, in_vbuf);
 	if (ret != 0) {
-		LOG_ERR("Failed to dequeue input buffer");
-		net_buf_unref(in_buf);
-		return -EIO;
+		LOG_ERR("Failed to enqueue input buffer");
+	} else {
+		/* Dequeue an input buffer, blocking */
+		struct video_buffer *vbuf =
+			&(struct video_buffer){.type = vid_transform->vid_obj_in.type};
+
+		ret = video_dequeue(vid_transform->vid_obj_in.vdev, &vbuf, K_FOREVER);
+		if (ret != 0) {
+			LOG_ERR("Failed to dequeue input buffer");
+		}
 	}
 
-	/* Done with the input buffer */
+	/* Done with the input buffer: an imported one only described the memory of in_buf */
+	if (imported) {
+		(void)video_buffer_release(in_vbuf);
+	}
 	net_buf_unref(in_buf);
+	if (ret != 0) {
+		return -EIO;
+	}
 
 	/* Dequeue an output buffer, blocking */
 	ret = out_pool->acquire_buffer(out_pool, out_buf);
