@@ -35,7 +35,7 @@
 enum mpipe_prop_fs_src {
 	/** Path to the input file (const char *). */
 	MPIPE_PROP_FS_SRC_PATH = MPIPE_PROP_SRC_LAST,
-	/** Read block size in bytes (uint32_t). */
+	/** Read block size in bytes (uint32_t, by value). */
 	MPIPE_PROP_FS_SRC_BLOCKSIZE,
 };
 

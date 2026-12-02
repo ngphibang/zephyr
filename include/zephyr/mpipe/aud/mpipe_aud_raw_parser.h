@@ -30,13 +30,13 @@
 enum mpipe_prop_aud_raw_parser {
 	/** Memory slab the output blocks come from (struct k_mem_slab pointer, by value). */
 	MPIPE_PROP_AUD_RAW_PARSER_SLAB_PTR = MPIPE_PROP_PARSER_LAST,
-	/** Sample rate in Hz (const uint32_t pointer). */
+	/** Sample rate in Hz (uint32_t, by value). */
 	MPIPE_PROP_AUD_RAW_PARSER_SAMPLE_RATE,
-	/** Sample width in bits, 16, 24 or 32 (const uint32_t pointer). */
+	/** Sample width in bits, 16, 24 or 32 (uint32_t, by value). */
 	MPIPE_PROP_AUD_RAW_PARSER_BITWIDTH,
-	/** Number of interleaved channels (const uint32_t pointer). */
+	/** Number of interleaved channels (uint32_t, by value). */
 	MPIPE_PROP_AUD_RAW_PARSER_NUM_CHANNELS,
-	/** Time one output block covers, in microseconds (const uint32_t pointer). */
+	/** Time one output block covers, in microseconds (uint32_t, by value). */
 	MPIPE_PROP_AUD_RAW_PARSER_FRAME_INTERVAL,
 };
 

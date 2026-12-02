@@ -146,8 +146,8 @@ static void connect_and_play(struct test_socket_src_fixture *fix)
 	zassert_equal(res, 0, "socketpair returned %d (errno %d), fds %d %d", res, errno,
 		      fix->fds[0], fix->fds[1]);
 	zassert_ok(mpipe_object_set_properties((struct mpipe_object *)&fix->src,
-					       MPIPE_PROP_SOCKET_SRC_FD, &fix->fds[0],
-					       MPIPE_PROP_LIST_END),
+					       MPIPE_PROP_SOCKET_SRC_FD,
+					       MPIPE_PROP_INT(fix->fds[0]), MPIPE_PROP_LIST_END),
 		   "handing the socket to the source failed");
 	zassert_ok(mpipe_element_set_state((struct mpipe_element *)&fix->pipeline,
 					   MPIPE_STATE_PLAYING),
@@ -307,8 +307,8 @@ static void connect_tcp_and_play(struct test_socket_src_fixture *fix)
 	(void)zsock_close(listener);
 
 	zassert_ok(mpipe_object_set_properties((struct mpipe_object *)&fix->src,
-					       MPIPE_PROP_SOCKET_SRC_FD, &fix->fds[0],
-					       MPIPE_PROP_LIST_END),
+					       MPIPE_PROP_SOCKET_SRC_FD,
+					       MPIPE_PROP_INT(fix->fds[0]), MPIPE_PROP_LIST_END),
 		   "handing the socket to the source failed");
 	zassert_ok(mpipe_element_set_state((struct mpipe_element *)&fix->pipeline,
 					   MPIPE_STATE_PLAYING),

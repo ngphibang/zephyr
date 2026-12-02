@@ -409,32 +409,29 @@ static int mpipe_vid_h264_encoder_set_property(struct mpipe_object *obj, uint32_
 					       const void *val)
 {
 	struct mpipe_vid_h264_encoder *enc = (struct mpipe_vid_h264_encoder *)obj;
-	uint8_t value;
-
-	if (val == NULL) {
-		return -EINVAL;
-	}
+	uint32_t value = (uint32_t)POINTER_TO_UINT(val);
 
 	switch (key) {
 	case MPIPE_PROP_VID_H264_ENCODER_QP:
-		value = *(const uint8_t *)val;
 		if (value < H264_ENCODER_QP_MIN || value > H264_ENCODER_QP_MAX) {
 			return -EINVAL;
 		}
-		enc->qp = value;
+		enc->qp = (uint8_t)value;
 		return 0;
 	case MPIPE_PROP_VID_H264_ENCODER_GOP:
-		enc->gop = *(const uint16_t *)val;
+		if (value > UINT16_MAX) {
+			return -EINVAL;
+		}
+		enc->gop = (uint16_t)value;
 		return 0;
 	case MPIPE_PROP_VID_H264_ENCODER_SPEED:
-		value = *(const uint8_t *)val;
 		if (value > H264_ENCODER_SPEED_MAX) {
 			return -EINVAL;
 		}
-		enc->speed = value;
+		enc->speed = (uint8_t)value;
 		return 0;
 	case MPIPE_PROP_VID_H264_ENCODER_KEY_FRAME:
-		if (*(const bool *)val) {
+		if (value != 0U) {
 			atomic_set(&enc->key_frame, 1);
 		}
 		return 0;

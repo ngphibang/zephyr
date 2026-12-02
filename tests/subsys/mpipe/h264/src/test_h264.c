@@ -189,9 +189,10 @@ static void h264_before(void *f)
 	atomic_set(&key_frame_requests, 0);
 
 	zassert_ok(mpipe_vid_h264_encoder_init(&fix->encoder, CODEC_ID));
-	zassert_ok(mpipe_object_set_properties(
-		(struct mpipe_object *)&fix->encoder, MPIPE_PROP_VID_H264_ENCODER_QP, &qp,
-		MPIPE_PROP_VID_H264_ENCODER_GOP, &gop, MPIPE_PROP_LIST_END));
+	zassert_ok(mpipe_object_set_properties((struct mpipe_object *)&fix->encoder,
+					       MPIPE_PROP_VID_H264_ENCODER_QP, MPIPE_PROP_INT(qp),
+					       MPIPE_PROP_VID_H264_ENCODER_GOP, MPIPE_PROP_INT(gop),
+					       MPIPE_PROP_LIST_END));
 	build(&fix->enc_pipeline, ENC_PIPE_ID, &fix->enc_src, (struct mpipe_element *)&fix->encoder,
 	      &fix->enc_sink, encoded_cb);
 
@@ -265,10 +266,10 @@ static void encode_all(struct test_h264_fixture *fix, uint16_t width, uint16_t h
 			while (atomic_get(&encoded.count) < n) {
 				k_msleep(1);
 			}
-			zassert_ok(
-				mpipe_object_set_properties((struct mpipe_object *)&fix->encoder,
-							    MPIPE_PROP_VID_H264_ENCODER_KEY_FRAME,
-							    &request, MPIPE_PROP_LIST_END));
+			zassert_ok(mpipe_object_set_properties(
+				(struct mpipe_object *)&fix->encoder,
+				MPIPE_PROP_VID_H264_ENCODER_KEY_FRAME, MPIPE_PROP_INT(request),
+				MPIPE_PROP_LIST_END));
 		}
 
 		fill_frame(frame, width, height, n);

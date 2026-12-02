@@ -33,7 +33,7 @@
 enum mpipe_prop_aud_sink {
 	/** Pointer to sink memory slab for audio buffer management */
 	MPIPE_PROP_AUD_SINK_SLAB_PTR = MPIPE_PROP_SINK_LAST,
-	/** Clock role configuration for audio sink (controller/target) */
+	/** Clock role of the sink, an @ref mpipe_aud_i2s_codec_clk_role by value */
 	MPIPE_PROP_AUD_SINK_CLK_ROLE,
 	/** I2S (SAI) sink device */
 	MPIPE_PROP_AUD_SINK_I2S_DEVICE,

@@ -36,25 +36,25 @@
  */
 enum {
 	/**
-	 * Quantizer, a const uint8_t pointer, 10 (best quality) to 51. The
+	 * Quantizer, a uint8_t by value, 10 (best quality) to 51. The
 	 * encoder uses it for every frame, so the bit rate follows the content.
 	 */
 	MPIPE_PROP_VID_H264_ENCODER_QP = MPIPE_PROP_TRANSFORM_LAST,
 	/**
-	 * Key frame period in frames, a const uint16_t pointer. 1 makes every
+	 * Key frame period in frames, a uint16_t by value. 1 makes every
 	 * frame a key frame; 0 produces one key frame at the start and then
 	 * only on request. Applied when the format is next negotiated.
 	 */
 	MPIPE_PROP_VID_H264_ENCODER_GOP,
 	/**
-	 * Speed against quality, a const uint8_t pointer, 0 (every coding tool)
+	 * Speed against quality, a uint8_t by value, 0 (every coding tool)
 	 * to 10 (fastest). The default, 9, is the fastest setting that keeps
 	 * the deblocking filter, without which the blocks of the picture show
 	 * in flat areas.
 	 */
 	MPIPE_PROP_VID_H264_ENCODER_SPEED,
 	/**
-	 * Key frame request, a const bool pointer: true makes the next frame a
+	 * Key frame request, a bool by value: true makes the next frame a
 	 * key frame, with its parameter sets. May be set from any thread while
 	 * the element is streaming, which is how a receiver that lost a frame
 	 * asks for a new starting point.

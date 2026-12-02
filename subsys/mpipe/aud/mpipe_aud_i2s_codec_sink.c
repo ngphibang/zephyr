@@ -113,14 +113,13 @@ static int mpipe_aud_i2s_codec_sink_set_property(struct mpipe_object *obj, uint3
 		aud_i2s_codec_sink->mem_slab = (struct k_mem_slab *)val;
 		break;
 	case MPIPE_PROP_AUD_SINK_CLK_ROLE:
-		if ((enum mpipe_aud_i2s_codec_clk_role)(uintptr_t)val !=
-			    MPIPE_AUD_I2S_CONTROLLER_CODEC_TARGET &&
-		    (enum mpipe_aud_i2s_codec_clk_role)(uintptr_t)val !=
-			    MPIPE_AUD_I2S_TARGET_CODEC_CONTROLLER) {
+		if (POINTER_TO_UINT(val) != MPIPE_AUD_I2S_CONTROLLER_CODEC_TARGET &&
+		    POINTER_TO_UINT(val) != MPIPE_AUD_I2S_TARGET_CODEC_CONTROLLER) {
 			LOG_ERR("Invalid clock role value");
 			return -EINVAL;
 		}
-		aud_i2s_codec_sink->clk_role = (enum mpipe_aud_i2s_codec_clk_role)(uintptr_t)val;
+		aud_i2s_codec_sink->clk_role =
+			(enum mpipe_aud_i2s_codec_clk_role)POINTER_TO_UINT(val);
 		break;
 	case MPIPE_PROP_AUD_SINK_I2S_DEVICE:
 		aud_i2s_codec_sink->i2s_dev = (const struct device *)val;

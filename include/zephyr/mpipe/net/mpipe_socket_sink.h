@@ -23,7 +23,7 @@
 /** Socket sink property identifiers, extending @ref mpipe_prop_sink. */
 enum mpipe_prop_socket_sink {
 	/**
-	 * Connected socket to write to (const int *), -1 for none.
+	 * Connected socket to write to (int, by value), -1 for none.
 	 *
 	 * The element owns the descriptor from here on: it writes every buffer
 	 * to it while PLAYING, fails the stream when the peer is gone, and

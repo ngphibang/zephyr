@@ -502,7 +502,8 @@ int mpipe_vid_object_set_property(struct mpipe_vid_object *vid_obj, uint32_t key
 		if (IN_RANGE(key, VIDEO_CID_BASE, VIDEO_CID_LASTP1) ||
 		    IN_RANGE(key, VIDEO_CID_CODEC_CLASS_BASE, VIDEO_CID_JPEG_COMPRESSION_QUALITY) ||
 		    key > VIDEO_CID_PRIVATE_BASE) {
-			struct video_control ctrl = {.id = key, .val = (int32_t)(uintptr_t)val};
+			struct video_control ctrl = {.id = key,
+						     .val = (int32_t)POINTER_TO_INT(val)};
 
 			return video_set_ctrl(vid_obj->vdev, &ctrl);
 		}

@@ -87,8 +87,8 @@ static void connect_and_play(struct test_socket_sink_fixture *fix)
 
 	zassert_equal(res, 0, "socketpair returned %d (errno %d)", res, errno);
 	zassert_ok(mpipe_object_set_properties((struct mpipe_object *)&fix->sink,
-					       MPIPE_PROP_SOCKET_SINK_FD, &fix->fds[0],
-					       MPIPE_PROP_LIST_END),
+					       MPIPE_PROP_SOCKET_SINK_FD,
+					       MPIPE_PROP_INT(fix->fds[0]), MPIPE_PROP_LIST_END),
 		   "handing the socket to the sink failed");
 	zassert_ok(mpipe_element_set_state((struct mpipe_element *)&fix->pipeline,
 					   MPIPE_STATE_PLAYING),

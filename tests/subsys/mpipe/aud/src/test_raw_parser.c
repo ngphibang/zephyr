@@ -66,13 +66,13 @@ static void raw_parser_before(void *f)
 	}
 
 	zassert_ok(mpipe_aud_raw_parser_init(&fix->parser, 1), "parser init failed");
-	zassert_ok(mpipe_object_set_properties((struct mpipe_object *)&fix->parser,
-					       MPIPE_PROP_AUD_RAW_PARSER_SLAB_PTR, &test_slab,
-					       MPIPE_PROP_AUD_RAW_PARSER_SAMPLE_RATE, &rate,
-					       MPIPE_PROP_AUD_RAW_PARSER_BITWIDTH, &bits,
-					       MPIPE_PROP_AUD_RAW_PARSER_NUM_CHANNELS, &channels,
-					       MPIPE_PROP_AUD_RAW_PARSER_FRAME_INTERVAL, &interval,
-					       MPIPE_PROP_LIST_END),
+	zassert_ok(mpipe_object_set_properties(
+			   (struct mpipe_object *)&fix->parser, MPIPE_PROP_AUD_RAW_PARSER_SLAB_PTR,
+			   &test_slab, MPIPE_PROP_AUD_RAW_PARSER_SAMPLE_RATE, MPIPE_PROP_INT(rate),
+			   MPIPE_PROP_AUD_RAW_PARSER_BITWIDTH, MPIPE_PROP_INT(bits),
+			   MPIPE_PROP_AUD_RAW_PARSER_NUM_CHANNELS, MPIPE_PROP_INT(channels),
+			   MPIPE_PROP_AUD_RAW_PARSER_FRAME_INTERVAL, MPIPE_PROP_INT(interval),
+			   MPIPE_PROP_LIST_END),
 		   "setting the properties failed");
 
 	/* What the base parser does on the pool query: decide, configure, start */
@@ -219,20 +219,20 @@ ZTEST_F(mpipe_aud_raw_parser, test_the_format_is_fixed_once_negotiated)
 	uint32_t bits = 12;
 
 	zassert_equal(mpipe_object_set_properties((struct mpipe_object *)&fixture->parser,
-						  MPIPE_PROP_AUD_RAW_PARSER_SAMPLE_RATE, &rate,
-						  MPIPE_PROP_LIST_END),
+						  MPIPE_PROP_AUD_RAW_PARSER_SAMPLE_RATE,
+						  MPIPE_PROP_INT(rate), MPIPE_PROP_LIST_END),
 		      -EBUSY, "the rate changed while PAUSED");
 
 	zassert_ok(element(fixture)->change_state(element(fixture),
 						  MPIPE_STATE_CHANGE_PAUSED_TO_READY));
 	element(fixture)->current_state = MPIPE_STATE_READY;
 	zassert_equal(mpipe_object_set_properties((struct mpipe_object *)&fixture->parser,
-						  MPIPE_PROP_AUD_RAW_PARSER_BITWIDTH, &bits,
-						  MPIPE_PROP_LIST_END),
+						  MPIPE_PROP_AUD_RAW_PARSER_BITWIDTH,
+						  MPIPE_PROP_INT(bits), MPIPE_PROP_LIST_END),
 		      -EINVAL, "a 12-bit width was accepted");
 	zassert_ok(mpipe_object_set_properties((struct mpipe_object *)&fixture->parser,
-					       MPIPE_PROP_AUD_RAW_PARSER_SAMPLE_RATE, &rate,
-					       MPIPE_PROP_LIST_END),
+					       MPIPE_PROP_AUD_RAW_PARSER_SAMPLE_RATE,
+					       MPIPE_PROP_INT(rate), MPIPE_PROP_LIST_END),
 		   "the rate did not change in READY");
 	zassert_equal(fixture->parser.sample_rate, 16000, "rate not stored");
 

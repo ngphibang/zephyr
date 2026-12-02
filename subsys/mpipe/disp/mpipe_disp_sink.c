@@ -219,22 +219,32 @@ static int mpipe_disp_sink_set_property(struct mpipe_object *obj, uint32_t key, 
 		disp_sink->display_dev = val;
 		return 0;
 	case MPIPE_PROP_DISP_SINK_PLANE:
-		if (*(const int *)val < MPIPE_DISP_SINK_NO_PLANE || *(const int *)val > UINT8_MAX) {
+		if (POINTER_TO_INT(val) < MPIPE_DISP_SINK_NO_PLANE ||
+		    POINTER_TO_INT(val) > UINT8_MAX) {
 			return -EINVAL;
 		}
-		disp_sink->plane = *(const int *)val;
+		disp_sink->plane = (int)POINTER_TO_INT(val);
 		return 0;
 	case MPIPE_PROP_DISP_SINK_X:
-		disp_sink->x = *(const uint16_t *)val;
+		if (POINTER_TO_UINT(val) > UINT16_MAX) {
+			return -EINVAL;
+		}
+		disp_sink->x = (uint16_t)POINTER_TO_UINT(val);
 		return 0;
 	case MPIPE_PROP_DISP_SINK_Y:
-		disp_sink->y = *(const uint16_t *)val;
+		if (POINTER_TO_UINT(val) > UINT16_MAX) {
+			return -EINVAL;
+		}
+		disp_sink->y = (uint16_t)POINTER_TO_UINT(val);
 		return 0;
 	case MPIPE_PROP_DISP_SINK_ALPHA:
-		disp_sink->alpha = *(const uint8_t *)val;
+		if (POINTER_TO_UINT(val) > UINT8_MAX) {
+			return -EINVAL;
+		}
+		disp_sink->alpha = (uint8_t)POINTER_TO_UINT(val);
 		return 0;
 	case MPIPE_PROP_DISP_SINK_BLEND_MODE:
-		disp_sink->blend_mode = *(const enum display_blend_mode *)val;
+		disp_sink->blend_mode = (enum display_blend_mode)POINTER_TO_UINT(val);
 		return 0;
 	default:
 		return -ENOTSUP;
