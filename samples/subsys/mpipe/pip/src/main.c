@@ -143,7 +143,8 @@ static int build_cam_pipeline(void)
 	}
 
 	ret = mpipe_object_set_properties((struct mpipe_object *)&cam_disp_sink,
-					  MPIPE_PROP_DISP_SINK_PLANE, &plane, MPIPE_PROP_LIST_END);
+					  MPIPE_PROP_DISP_SINK_PLANE, MPIPE_PROP_INT(plane),
+					  MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		return ret;
 	}
@@ -221,10 +222,11 @@ static int build_pip_pipeline(void)
 	}
 
 	/* The window: its own plane, placed over the camera frame, translucent */
-	ret = mpipe_object_set_properties((struct mpipe_object *)&pip_disp_sink,
-					  MPIPE_PROP_DISP_SINK_PLANE, &plane,
-					  MPIPE_PROP_DISP_SINK_X, &x, MPIPE_PROP_DISP_SINK_Y, &y,
-					  MPIPE_PROP_DISP_SINK_ALPHA, &alpha, MPIPE_PROP_LIST_END);
+	ret = mpipe_object_set_properties(
+		(struct mpipe_object *)&pip_disp_sink, MPIPE_PROP_DISP_SINK_PLANE,
+		MPIPE_PROP_INT(plane), MPIPE_PROP_DISP_SINK_X, MPIPE_PROP_INT(x),
+		MPIPE_PROP_DISP_SINK_Y, MPIPE_PROP_INT(y), MPIPE_PROP_DISP_SINK_ALPHA,
+		MPIPE_PROP_INT(alpha), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		return ret;
 	}

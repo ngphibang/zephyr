@@ -285,22 +285,19 @@ static int build_video_stream_pipeline(void)
 	 * frame of latency on the panel, for nothing, since the surplus is
 	 * dropped anyway.
 	 */
-	ret = mpipe_object_set_properties((struct mpipe_object *)&queue_parse,
-					  MPIPE_PROP_BASE_QUEUE_SIZE, &(uint8_t){1},
-					  MPIPE_PROP_BASE_QUEUE_LEAK,
-					  &(enum mpipe_base_queue_leak){MPIPE_BASE_QUEUE_LEAK_OLDEST},
-					  MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY,
-					  &(int){VIDEO_DECODE_THREAD_PRIORITY},
-					  MPIPE_PROP_LIST_END);
+	ret = mpipe_object_set_properties(
+		(struct mpipe_object *)&queue_parse, MPIPE_PROP_BASE_QUEUE_SIZE, MPIPE_PROP_INT(1),
+		MPIPE_PROP_BASE_QUEUE_LEAK, MPIPE_PROP_INT(MPIPE_BASE_QUEUE_LEAK_OLDEST),
+		MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY, MPIPE_PROP_INT(VIDEO_DECODE_THREAD_PRIORITY),
+		MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		return ret;
 	}
 
-	ret = mpipe_object_set_properties((struct mpipe_object *)&queue_dec,
-					  MPIPE_PROP_BASE_QUEUE_SIZE, &(uint8_t){1},
-					  MPIPE_PROP_BASE_QUEUE_LEAK,
-					  &(enum mpipe_base_queue_leak){MPIPE_BASE_QUEUE_LEAK_OLDEST},
-					  MPIPE_PROP_LIST_END);
+	ret = mpipe_object_set_properties(
+		(struct mpipe_object *)&queue_dec, MPIPE_PROP_BASE_QUEUE_SIZE, MPIPE_PROP_INT(1),
+		MPIPE_PROP_BASE_QUEUE_LEAK, MPIPE_PROP_INT(MPIPE_BASE_QUEUE_LEAK_OLDEST),
+		MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		return ret;
 	}
@@ -386,27 +383,28 @@ static int build_audio_stream_pipeline(void)
 	}
 
 	ret = mpipe_object_set_properties((struct mpipe_object *)&audio_pipe,
-					  MPIPE_PROP_PIPELINE_THREAD_PRIORITY, &priority,
-					  MPIPE_PROP_LIST_END);
+					  MPIPE_PROP_PIPELINE_THREAD_PRIORITY,
+					  MPIPE_PROP_INT(priority), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		return ret;
 	}
 
 	ret = mpipe_object_set_properties(
 		(struct mpipe_object *)&audio_parser, MPIPE_PROP_AUD_RAW_PARSER_SLAB_PTR,
-		&audio_slab, MPIPE_PROP_AUD_RAW_PARSER_SAMPLE_RATE, &sample_rate,
-		MPIPE_PROP_AUD_RAW_PARSER_BITWIDTH, &bit_width,
-		MPIPE_PROP_AUD_RAW_PARSER_NUM_CHANNELS, &channels,
-		MPIPE_PROP_AUD_RAW_PARSER_FRAME_INTERVAL, &block_us, MPIPE_PROP_LIST_END);
+		&audio_slab, MPIPE_PROP_AUD_RAW_PARSER_SAMPLE_RATE, MPIPE_PROP_INT(sample_rate),
+		MPIPE_PROP_AUD_RAW_PARSER_BITWIDTH, MPIPE_PROP_INT(bit_width),
+		MPIPE_PROP_AUD_RAW_PARSER_NUM_CHANNELS, MPIPE_PROP_INT(channels),
+		MPIPE_PROP_AUD_RAW_PARSER_FRAME_INTERVAL, MPIPE_PROP_INT(block_us),
+		MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		return ret;
 	}
 
 	ret = mpipe_object_set_properties(
 		(struct mpipe_object *)&queue_audio, MPIPE_PROP_BASE_QUEUE_SIZE,
-		&(uint8_t){AUDIO_QUEUE_BLOCKS}, MPIPE_PROP_BASE_QUEUE_LEAK,
-		&(enum mpipe_base_queue_leak){MPIPE_BASE_QUEUE_LEAK_OLDEST},
-		MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY, &priority, MPIPE_PROP_LIST_END);
+		MPIPE_PROP_INT(AUDIO_QUEUE_BLOCKS), MPIPE_PROP_BASE_QUEUE_LEAK,
+		MPIPE_PROP_INT(MPIPE_BASE_QUEUE_LEAK_OLDEST), MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY,
+		MPIPE_PROP_INT(priority), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		return ret;
 	}
@@ -492,8 +490,8 @@ static int build_mic_stream_pipeline(void)
 	}
 
 	ret = mpipe_object_set_properties((struct mpipe_object *)&mic_pipe,
-					  MPIPE_PROP_PIPELINE_THREAD_PRIORITY, &priority,
-					  MPIPE_PROP_LIST_END);
+					  MPIPE_PROP_PIPELINE_THREAD_PRIORITY,
+					  MPIPE_PROP_INT(priority), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		return ret;
 	}
@@ -522,16 +520,16 @@ static int build_mic_stream_pipeline(void)
 
 	ret = mpipe_object_set_properties(
 		(struct mpipe_object *)&mic_gain, MPIPE_PROP_AUD_TRANSFORM_GAIN,
-		&(int){CONFIG_ANDROID_LINK_MIC_GAIN}, MPIPE_PROP_LIST_END);
+		MPIPE_PROP_INT(CONFIG_ANDROID_LINK_MIC_GAIN), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		return ret;
 	}
 
 	ret = mpipe_object_set_properties(
 		(struct mpipe_object *)&queue_mic, MPIPE_PROP_BASE_QUEUE_SIZE,
-		&(uint8_t){MIC_QUEUE_BLOCKS}, MPIPE_PROP_BASE_QUEUE_LEAK,
-		&(enum mpipe_base_queue_leak){MPIPE_BASE_QUEUE_LEAK_OLDEST},
-		MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY, &priority, MPIPE_PROP_LIST_END);
+		MPIPE_PROP_INT(MIC_QUEUE_BLOCKS), MPIPE_PROP_BASE_QUEUE_LEAK,
+		MPIPE_PROP_INT(MPIPE_BASE_QUEUE_LEAK_OLDEST), MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY,
+		MPIPE_PROP_INT(priority), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		return ret;
 	}
@@ -670,7 +668,7 @@ static int hand_socket(struct mpipe_player *pl, struct mpipe_object *obj, uint32
 {
 	wait_for_state(pl, MPIPE_STATE_READY);
 
-	return mpipe_object_set_properties(obj, key, &fd, MPIPE_PROP_LIST_END);
+	return mpipe_object_set_properties(obj, key, MPIPE_PROP_INT(fd), MPIPE_PROP_LIST_END);
 }
 
 /* Close the connections of a client that could not be served */

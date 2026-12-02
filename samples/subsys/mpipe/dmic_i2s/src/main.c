@@ -92,7 +92,7 @@ int main(void)
 	}
 
 	ret = mpipe_object_set_properties((struct mpipe_object *)&gain,
-					  MPIPE_PROP_AUD_TRANSFORM_GAIN, &gain_val,
+					  MPIPE_PROP_AUD_TRANSFORM_GAIN, MPIPE_PROP_INT(gain_val),
 					  MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		LOG_ERR("Failed to set properties for gain element");

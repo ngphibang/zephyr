@@ -108,10 +108,10 @@ int main(void)
 		ret = mpipe_vid_overlay_init(&pattern, PATTERN_ID);
 	}
 	if (ret == 0) {
-		ret = mpipe_object_set_properties((struct mpipe_object *)&pattern,
-						  MPIPE_PROP_VID_OVERLAY_DRAW_CB, &pattern_cb,
-						  MPIPE_PROP_VID_OVERLAY_MODE, &pattern_mode,
-						  MPIPE_PROP_LIST_END);
+		ret = mpipe_object_set_properties(
+			(struct mpipe_object *)&pattern, MPIPE_PROP_VID_OVERLAY_DRAW_CB,
+			&pattern_cb, MPIPE_PROP_VID_OVERLAY_MODE, MPIPE_PROP_INT(pattern_mode),
+			MPIPE_PROP_LIST_END);
 	}
 #endif
 	if (ret == 0) {
@@ -161,9 +161,9 @@ int main(void)
 	}
 
 	ret = mpipe_object_set_properties(
-		(struct mpipe_object *)&encoder, MPIPE_PROP_VID_H264_ENCODER_QP, &qp,
-		MPIPE_PROP_VID_H264_ENCODER_GOP, &gop, MPIPE_PROP_VID_H264_ENCODER_SPEED, &speed,
-		MPIPE_PROP_LIST_END);
+		(struct mpipe_object *)&encoder, MPIPE_PROP_VID_H264_ENCODER_QP, MPIPE_PROP_INT(qp),
+		MPIPE_PROP_VID_H264_ENCODER_GOP, MPIPE_PROP_INT(gop),
+		MPIPE_PROP_VID_H264_ENCODER_SPEED, MPIPE_PROP_INT(speed), MPIPE_PROP_LIST_END);
 	if (ret != 0) {
 		LOG_ERR("Failed to configure the encoder (%d)", ret);
 		return 0;
@@ -171,7 +171,7 @@ int main(void)
 
 	if (CONFIG_VIDEO_PLANE >= 0) {
 		ret = mpipe_object_set_properties((struct mpipe_object *)&disp_sink,
-						  MPIPE_PROP_DISP_SINK_PLANE, &plane,
+						  MPIPE_PROP_DISP_SINK_PLANE, MPIPE_PROP_INT(plane),
 						  MPIPE_PROP_LIST_END);
 		if (ret != 0) {
 			LOG_ERR("Failed to configure the display sink (%d)", ret);
