@@ -105,9 +105,7 @@ static int mpipe_aud_src_decide_buffer_pool(struct mpipe_src *src, struct mpipe_
 	struct mpipe_aud_buffer_pool *pool =
 		CONTAINER_OF(src->pool, struct mpipe_aud_buffer_pool, pool);
 	struct mpipe_buffer_pool_config *pool_config = &src->pool->config;
-	struct mpipe_buffer_pool *query_pool = query->pool;
-	struct mpipe_buffer_pool_config *qpc =
-		(query_pool != NULL) ? &query_pool->config : &query->pool_cfg;
+	const struct mpipe_buffer_pool_config *qpc = &query->pool_cfg;
 	struct audio_caps src_caps;
 
 	/*
@@ -133,9 +131,7 @@ static int mpipe_aud_src_decide_buffer_pool(struct mpipe_src *src, struct mpipe_
 	 * both sides draw from this pool at once, so sizing to the larger
 	 * starves the stream as soon as each holds its maximum.
 	 */
-	if (qpc != NULL) {
-		pool_config->min_buffers += qpc->min_buffers;
-	}
+	pool_config->min_buffers += qpc->min_buffers;
 
 	return 0;
 }

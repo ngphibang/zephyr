@@ -186,7 +186,7 @@ static int mpipe_vid_transform_propose_buffer_pool(struct mpipe_transform *self,
 	struct mpipe_vid_transform *vid_transform = (struct mpipe_vid_transform *)self;
 	struct mpipe_vid_object *vid_obj = &vid_transform->vid_obj_in;
 
-	query->pool = &vid_obj->pool.pool;
+	mpipe_dispatch_propose_pool(query, &vid_obj->pool.pool);
 
 	return 0;
 }

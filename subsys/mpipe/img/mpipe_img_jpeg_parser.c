@@ -94,8 +94,8 @@ static int mpipe_img_jpeg_parser_decide_buffer_pool(struct mpipe_parser *parser,
 						    struct mpipe_dispatch *query)
 {
 	struct mpipe_img_jpeg_parser *jpeg_parser = (struct mpipe_img_jpeg_parser *)parser;
-	const struct mpipe_buffer_pool_config *qpc =
-		(query->pool != NULL) ? &query->pool->config : &query->pool_cfg;
+	const struct mpipe_buffer_pool_config *qpc = &query->pool_cfg;
+	int ret;
 
 	parser->out_pool = NULL;
 	jpeg_parser->copy_out = false;
@@ -111,8 +111,14 @@ static int mpipe_img_jpeg_parser_decide_buffer_pool(struct mpipe_parser *parser,
 	 * of its own across chain calls, so it adds no demand to the pool.
 	 */
 	if (query->pool != NULL) {
-		parser->out_pool = query->pool;
-		jpeg_parser->copy_out = true;
+		ret = mpipe_buffer_pool_adopt(query->pool, qpc);
+		if (ret == 0) {
+			parser->out_pool = query->pool;
+			jpeg_parser->copy_out = true;
+		} else {
+			LOG_WRN("The offered pool refused %u buffers (%d): not copying into it",
+				qpc->min_buffers, ret);
+		}
 	}
 
 	if (parser->out_pool == NULL) {

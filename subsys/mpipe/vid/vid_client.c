@@ -108,6 +108,11 @@ int mpipe_vid_client_set_format(struct mpipe_rpc_channel *channel,
 
 	req.align = (uint16_t)MAX((uint32_t)req.align, vid_client_cache_line());
 
+	/* The element copies its input here when nothing upstream fills the pool */
+	if (direction == MPIPE_PAD_SINK) {
+		req.min_buffers = MAX(req.min_buffers, 1U);
+	}
+
 	ret = mpipe_buffer_pool_set_req_config(pool, &req);
 	if (ret != 0) {
 		return ret;

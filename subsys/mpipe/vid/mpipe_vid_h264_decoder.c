@@ -600,8 +600,19 @@ static int mpipe_vid_h264_decoder_decide_buffer_pool(struct mpipe_transform *sel
 {
 	struct mpipe_vid_h264_decoder *dec = (struct mpipe_vid_h264_decoder *)self;
 
-	/* A pool proposed downstream is used, the internal one otherwise */
-	self->out_pool = (query->pool != NULL) ? query->pool : &dec->out_pool;
+	/* A pool proposed downstream is used when it takes the count, the internal one otherwise */
+	self->out_pool = &dec->out_pool;
+
+	if (query->pool != NULL) {
+		int ret = mpipe_buffer_pool_adopt(query->pool, &query->pool_cfg);
+
+		if (ret == 0) {
+			self->out_pool = query->pool;
+		} else {
+			LOG_WRN("The offered pool refused %u buffers (%d): using its own",
+				query->pool_cfg.min_buffers, ret);
+		}
+	}
 
 	return 0;
 }

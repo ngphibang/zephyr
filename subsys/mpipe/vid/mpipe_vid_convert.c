@@ -402,11 +402,18 @@ static int vid_convert_decide_buffer_pool(struct mpipe_transform *self,
 					  struct mpipe_dispatch *query)
 {
 	struct mpipe_vid_convert *conv = (struct mpipe_vid_convert *)self;
+	int ret;
 
 	/* A pool downstream offers is where it wants its frames */
 	if (query->pool != NULL) {
-		self->out_pool = query->pool;
-		return 0;
+		ret = mpipe_buffer_pool_adopt(query->pool, &query->pool_cfg);
+		if (ret == 0) {
+			self->out_pool = query->pool;
+			return 0;
+		}
+
+		LOG_WRN("The offered pool refused %u buffers (%d): converting into its own",
+			query->pool_cfg.min_buffers, ret);
 	}
 
 	/*
