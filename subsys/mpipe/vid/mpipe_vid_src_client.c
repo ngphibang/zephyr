@@ -88,7 +88,7 @@ int mpipe_vid_src_client_init(struct mpipe_vid_src_client *vsrc, uint8_t id,
 
 	src->pool = &vsrc->pool.pool;
 
-	ret = mpipe_vid_client_pool_init(vsrc->src.channel, vsrc->format, MPIPE_PAD_SRC, src->pool);
+	ret = mpipe_vid_client_pool_init(src->pool);
 	if (ret != 0) {
 		return ret;
 	}

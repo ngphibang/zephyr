@@ -27,22 +27,15 @@ static inline uint32_t vid_client_cache_line(void)
 	return MAX((uint32_t)sys_cache_data_line_size_get(), 1U);
 }
 
-int mpipe_vid_client_pool_init(struct mpipe_rpc_channel *channel,
-			       const struct mpipe_vid_rpc_format_api *format,
-			       enum mpipe_pad_direction direction, struct mpipe_buffer_pool *pool)
+int mpipe_vid_client_pool_init(struct mpipe_buffer_pool *pool)
 {
-	struct mpipe_buffer_pool_config req = {0};
+	const struct mpipe_buffer_pool_config req = {
+		.align = (uint16_t)vid_client_cache_line(),
+	};
 
 	mpipe_vid_buffer_pool_client_init(pool);
 
-	if (format->get_buf_caps(channel, direction, &req.min_buffers, &req.align) != 0) {
-		LOG_ERR("Unable to retrieve buffer pool capabilities");
-		return -ENODEV;
-	}
-
-	req.align = (uint16_t)MAX((uint32_t)req.align, vid_client_cache_line());
-
-	/* The floor every run starts from: a stop restores it */
+	/* Until the server says what it needs, see mpipe_vid_client_set_format() */
 	return mpipe_buffer_pool_set_req_config(pool, &req);
 }
 
@@ -74,6 +67,7 @@ int mpipe_vid_client_set_format(struct mpipe_rpc_channel *channel,
 				enum mpipe_pad_direction direction,
 				const struct mpipe_structure *caps, struct mpipe_buffer_pool *pool)
 {
+	struct mpipe_buffer_pool_config req = {0};
 	struct video_format fmt;
 	enum video_buf_type type;
 	int ret;
@@ -100,6 +94,22 @@ int mpipe_vid_client_set_format(struct mpipe_rpc_channel *channel,
 	if (ret < 0) {
 		LOG_ERR("Unable to set format: type=%u pixfmt=%u w=%u h=%u (%d)", fmt.type,
 			fmt.pixelformat, fmt.width, fmt.height, ret);
+		return ret;
+	}
+
+	/*
+	 * The pool is about to be negotiated: this is the floor the run starts
+	 * from, and what a stop restores.
+	 */
+	if (format->get_buf_caps(channel, direction, &req.min_buffers, &req.align) != 0) {
+		LOG_ERR("Unable to retrieve buffer pool capabilities");
+		return -ENODEV;
+	}
+
+	req.align = (uint16_t)MAX((uint32_t)req.align, vid_client_cache_line());
+
+	ret = mpipe_buffer_pool_set_req_config(pool, &req);
+	if (ret != 0) {
 		return ret;
 	}
 
