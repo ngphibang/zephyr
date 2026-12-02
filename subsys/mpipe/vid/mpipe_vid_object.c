@@ -550,30 +550,20 @@ int mpipe_vid_object_decide_buffer_pool(struct mpipe_vid_object *vid_obj,
 	__ASSERT_NO_MSG(vid_obj != NULL);
 	__ASSERT_NO_MSG(query != NULL);
 
-	struct mpipe_buffer_pool *query_pool = query->pool;
 	struct mpipe_buffer_pool_config *pool_config = &vid_obj->pool.pool.config;
-	struct mpipe_buffer_pool_config *qpc = NULL;
+	const struct mpipe_buffer_pool_config *qpc = &query->pool_cfg;
 
-	if (query_pool == NULL) {
-		qpc = &query->pool_cfg;
-	} else {
-		qpc = &query_pool->config;
-	}
+	/*
+	 * Always use its own pool, just negotiate the configs. The device
+	 * needs its own count queued while downstream keeps its share, so add
+	 * the two rather than take the larger: sized to the larger, the stream
+	 * starves once each holds its maximum.
+	 */
+	pool_config->min_buffers = (uint8_t)MIN(
+		(uint32_t)vid_obj->pool.pool.req_config.min_buffers + qpc->min_buffers, UINT8_MAX);
 
-	/* Always use its own pool, just negotiate the configs */
-	if (qpc != NULL) {
-		/*
-		 * The device needs its own count queued while downstream keeps
-		 * its share, so add the two rather than take the larger: sized
-		 * to the larger, the stream starves once each holds its maximum.
-		 */
-		pool_config->min_buffers = (uint8_t)MIN(
-			(uint32_t)vid_obj->pool.pool.req_config.min_buffers + qpc->min_buffers,
-			UINT8_MAX);
-
-		/* Decide alignment */
-		pool_config->align = MAX(pool_config->align, qpc->align);
-	}
+	/* Decide alignment */
+	pool_config->align = MAX(pool_config->align, qpc->align);
 
 	return 0;
 }

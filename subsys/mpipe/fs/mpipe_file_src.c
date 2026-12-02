@@ -67,8 +67,15 @@ static int mpipe_file_src_decide_buffer_pool(struct mpipe_src *src, struct mpipe
 
 	/* Set on every negotiation: the offer of the last one may be gone */
 	if (query->pool != NULL && query->pool->acquire_buffer != NULL) {
-		src->pool = query->pool;
-		return 0;
+		int ret = mpipe_buffer_pool_adopt(query->pool, &query->pool_cfg);
+
+		if (ret == 0) {
+			src->pool = query->pool;
+			return 0;
+		}
+
+		LOG_WRN("The offered pool refused %u buffers (%d): reading into its own",
+			query->pool_cfg.min_buffers, ret);
 	}
 
 	src->pool = &fsrc->pool;

@@ -319,13 +319,8 @@ static int mpipe_aud_gain_decide_buffer_pool(struct mpipe_transform *self,
 					     struct mpipe_dispatch *query)
 {
 	struct mpipe_aud_gain *aud_gain = (struct mpipe_aud_gain *)self;
-	struct mpipe_buffer_pool *query_pool = query->pool;
-	struct mpipe_buffer_pool_config *qpc =
-		(query_pool != NULL) ? &query_pool->config : &query->pool_cfg;
 
-	if (qpc != NULL) {
-		aud_gain->alloc_cfg = *qpc;
-	}
+	aud_gain->alloc_cfg = query->pool_cfg;
 
 	return 0;
 }

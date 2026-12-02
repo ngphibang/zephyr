@@ -327,8 +327,8 @@ static int vid_overlay_decide_buffer_pool(struct mpipe_transform *self,
 					  struct mpipe_dispatch *query)
 {
 	struct mpipe_vid_overlay *overlay = (struct mpipe_vid_overlay *)self;
-	const struct mpipe_buffer_pool_config *qpc =
-		(query->pool != NULL) ? &query->pool->config : &query->pool_cfg;
+	const struct mpipe_buffer_pool_config *qpc = &query->pool_cfg;
+	int ret;
 
 	overlay->held_downstream = qpc->min_buffers;
 
@@ -343,8 +343,14 @@ static int vid_overlay_decide_buffer_pool(struct mpipe_transform *self,
 	 * upstream's buffer.
 	 */
 	if (overlay->mode == MPIPE_VID_OVERLAY_MODE_FRAME && query->pool != NULL) {
-		self->out_pool = query->pool;
-		return 0;
+		ret = mpipe_buffer_pool_adopt(query->pool, qpc);
+		if (ret == 0) {
+			self->out_pool = query->pool;
+			return 0;
+		}
+
+		LOG_WRN("The offered pool refused %u buffers (%d): drawing into its own",
+			qpc->min_buffers, ret);
 	}
 
 	self->out_pool = &overlay->out_pool;
@@ -359,14 +365,15 @@ static int vid_overlay_propose_buffer_pool(struct mpipe_transform *self,
 {
 	struct mpipe_vid_overlay *overlay = (struct mpipe_vid_overlay *)self;
 
+	/* Downstream's pool, when the element adopted it, goes on upstream as it is */
+	if (self->out_pool != &overlay->out_pool) {
+		query->pool = self->out_pool;
+		query->pool_cfg = self->out_pool->config;
+	}
+
 	/* A plane is drawn from the element's own frames: the input is released at once */
 	query->pool_cfg.min_buffers =
 		(overlay->mode == MPIPE_VID_OVERLAY_MODE_PLANE) ? 0U : overlay->held_downstream;
-
-	/* Downstream's pool, when the element adopted it, goes on upstream */
-	if (self->out_pool != &overlay->out_pool) {
-		query->pool = self->out_pool;
-	}
 
 	return 0;
 }

@@ -168,8 +168,7 @@ static int mpipe_aud_raw_parser_decide_buffer_pool(struct mpipe_parser *base,
 						   struct mpipe_dispatch *query)
 {
 	struct mpipe_aud_raw_parser *parser = (struct mpipe_aud_raw_parser *)base;
-	const struct mpipe_buffer_pool_config *qpc =
-		(query->pool != NULL) ? &query->pool->config : &query->pool_cfg;
+	const struct mpipe_buffer_pool_config *qpc = &query->pool_cfg;
 
 	if (parser->out_pool.mem_slab == NULL) {
 		LOG_ERR("No memory slab set for the output blocks");
