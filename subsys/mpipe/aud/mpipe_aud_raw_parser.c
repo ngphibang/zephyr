@@ -65,16 +65,12 @@ static int mpipe_aud_raw_parser_set_format(struct mpipe_aud_raw_parser *parser, 
 {
 	uint32_t v;
 
-	if (val == NULL) {
-		return -EINVAL;
-	}
-
 	if (parser->base.element.current_state != MPIPE_STATE_READY) {
 		LOG_ERR("The format only changes in the READY state");
 		return -EBUSY;
 	}
 
-	v = *(const uint32_t *)val;
+	v = (uint32_t)POINTER_TO_UINT(val);
 
 	switch (key) {
 	case MPIPE_PROP_AUD_RAW_PARSER_SAMPLE_RATE:

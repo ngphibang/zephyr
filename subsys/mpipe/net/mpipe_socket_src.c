@@ -43,17 +43,13 @@ int mpipe_socket_src_set_property(struct mpipe_object *obj, uint32_t key, const 
 
 	switch (key) {
 	case MPIPE_PROP_SOCKET_SRC_FD:
-		if (val == NULL) {
-			return -EINVAL;
-		}
-
 		if (ssrc->src.element.current_state == MPIPE_STATE_PLAYING) {
 			LOG_ERR("The socket cannot change while playing");
 			return -EBUSY;
 		}
 
 		mpipe_socket_src_close(ssrc);
-		ssrc->fd = *(const int *)val;
+		ssrc->fd = (int)POINTER_TO_INT(val);
 		return 0;
 	default:
 		return mpipe_src_set_property(obj, key, val);

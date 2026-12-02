@@ -20,7 +20,7 @@
 
 /** TCP server source property identifiers, extending @ref mpipe_prop_socket_src. */
 enum mpipe_prop_tcp_server_src {
-	/** TCP port to listen on (uint16_t). */
+	/** TCP port to listen on (uint16_t, by value). */
 	MPIPE_PROP_TCP_SERVER_SRC_PORT = MPIPE_PROP_SOCKET_SRC_LAST,
 };
 

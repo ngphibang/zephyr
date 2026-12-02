@@ -24,7 +24,7 @@
 /** Socket source property identifiers, extending @ref mpipe_prop_src. */
 enum mpipe_prop_socket_src {
 	/**
-	 * Connected socket to read from (const int *), -1 for none.
+	 * Connected socket to read from (int, by value), -1 for none.
 	 *
 	 * The element owns the descriptor from here on: it reads it while
 	 * PLAYING, reports the end of stream when the peer closes, and closes

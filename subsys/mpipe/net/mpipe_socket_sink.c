@@ -31,17 +31,13 @@ int mpipe_socket_sink_set_property(struct mpipe_object *obj, uint32_t key, const
 
 	switch (key) {
 	case MPIPE_PROP_SOCKET_SINK_FD:
-		if (val == NULL) {
-			return -EINVAL;
-		}
-
 		if (ssink->sink.element.current_state == MPIPE_STATE_PLAYING) {
 			LOG_ERR("The socket cannot change while playing");
 			return -EBUSY;
 		}
 
 		mpipe_socket_sink_close(ssink);
-		ssink->fd = *(const int *)val;
+		ssink->fd = (int)POINTER_TO_INT(val);
 		return 0;
 	default:
 		return -ENOTSUP;

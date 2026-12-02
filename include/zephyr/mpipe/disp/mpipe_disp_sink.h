@@ -41,18 +41,18 @@ enum {
 	/** Display device property (const struct device *). */
 	MPIPE_PROP_DISP_SINK_DEVICE = MPIPE_PROP_SINK_LAST,
 	/**
-	 * Display plane the frames are shown on (const int *), see
+	 * Display plane the frames are shown on (int, by value), see
 	 * display_set_plane(). @ref MPIPE_DISP_SINK_NO_PLANE, the default,
 	 * writes the frames with display_write() instead.
 	 */
 	MPIPE_PROP_DISP_SINK_PLANE,
-	/** x coordinate of the plane on the panel (const uint16_t *), 0 by default */
+	/** x coordinate of the plane on the panel (uint16_t, by value), 0 by default */
 	MPIPE_PROP_DISP_SINK_X,
-	/** y coordinate of the plane on the panel (const uint16_t *), 0 by default */
+	/** y coordinate of the plane on the panel (uint16_t, by value), 0 by default */
 	MPIPE_PROP_DISP_SINK_Y,
-	/** Plane alpha (const uint8_t *), 255 by default */
+	/** Plane alpha (uint8_t, by value), 255 by default */
 	MPIPE_PROP_DISP_SINK_ALPHA,
-	/** Plane blend mode (const enum display_blend_mode *), DISPLAY_BLEND_NONE by default */
+	/** Plane blend mode (enum display_blend_mode, by value), DISPLAY_BLEND_NONE by default */
 	MPIPE_PROP_DISP_SINK_BLEND_MODE,
 };
 

@@ -290,26 +290,31 @@ static int mpipe_vid_overlay_set_property(struct mpipe_object *obj, uint32_t key
 {
 	struct mpipe_vid_overlay *overlay = (struct mpipe_vid_overlay *)obj;
 
-	if (val == NULL) {
-		return -EINVAL;
-	}
-
 	switch (key) {
 	case MPIPE_PROP_VID_OVERLAY_DRAW_CB:
+		if (val == NULL) {
+			return -EINVAL;
+		}
 		overlay->cb = *(const struct mpipe_vid_overlay_cb *)val;
 		return 0;
 	case MPIPE_PROP_VID_OVERLAY_MODE:
-		overlay->mode = *(const enum mpipe_vid_overlay_mode *)val;
+		overlay->mode = (enum mpipe_vid_overlay_mode)POINTER_TO_UINT(val);
 		/* The transform base starts the output pool in the normal mode only */
 		overlay->transform.mode = (overlay->mode == MPIPE_VID_OVERLAY_MODE_IN_PLACE)
 						  ? MPIPE_TRANSFORM_MODE_INPLACE
 						  : MPIPE_TRANSFORM_MODE_NORMAL;
 		return 0;
 	case MPIPE_PROP_VID_OVERLAY_WIDTH:
-		overlay->width = *(const uint16_t *)val;
+		if (POINTER_TO_UINT(val) > UINT16_MAX) {
+			return -EINVAL;
+		}
+		overlay->width = (uint16_t)POINTER_TO_UINT(val);
 		return 0;
 	case MPIPE_PROP_VID_OVERLAY_HEIGHT:
-		overlay->height = *(const uint16_t *)val;
+		if (POINTER_TO_UINT(val) > UINT16_MAX) {
+			return -EINVAL;
+		}
+		overlay->height = (uint16_t)POINTER_TO_UINT(val);
 		return 0;
 	default:
 		LOG_ERR("Property %d is unknown", key);

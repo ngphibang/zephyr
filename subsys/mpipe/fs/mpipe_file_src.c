@@ -31,10 +31,10 @@ static int mpipe_file_src_set_property(struct mpipe_object *obj, uint32_t key, c
 		fsrc->path = (const char *)val;
 		return 0;
 	case MPIPE_PROP_FS_SRC_BLOCKSIZE:
-		if (val == NULL) {
+		if (POINTER_TO_UINT(val) == 0U) {
 			return -EINVAL;
 		}
-		fsrc->blocksize = *(const uint32_t *)val;
+		fsrc->blocksize = (uint32_t)POINTER_TO_UINT(val);
 		return 0;
 	default:
 		ret = mpipe_src_set_property(obj, key, val);

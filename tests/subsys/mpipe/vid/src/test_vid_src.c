@@ -72,7 +72,8 @@ static void vid_src_before(void *f)
 	zassert_ok(mpipe_vid_src_init(&fix->vid_src, SRC_ID));
 	zassert_ok(mpipe_app_sink_init(&fix->app_sink, SINK_ID));
 	zassert_ok(mpipe_object_set_properties(&src->object, MPIPE_PROP_SRC_NUM_BUFS,
-					       FRAMES_PER_RUN, MPIPE_PROP_LIST_END));
+					       MPIPE_PROP_INT(FRAMES_PER_RUN),
+					       MPIPE_PROP_LIST_END));
 	zassert_ok(mpipe_object_set_properties(&sink->object, MPIPE_PROP_BASE_APP_SINK_CB, &cb,
 					       MPIPE_PROP_LIST_END));
 

@@ -85,11 +85,11 @@ enum mpipe_vid_overlay_mode {
 enum {
 	/** Draw callback, a const struct mpipe_vid_overlay_cb pointer, copied */
 	MPIPE_PROP_VID_OVERLAY_DRAW_CB = MPIPE_PROP_TRANSFORM_LAST,
-	/** Where the overlay draws, a const enum mpipe_vid_overlay_mode pointer */
+	/** Where the overlay draws, an enum mpipe_vid_overlay_mode by value */
 	MPIPE_PROP_VID_OVERLAY_MODE,
-	/** Width of the plane frame in plane mode, a const uint16_t pointer */
+	/** Width of the plane frame in plane mode, a uint16_t by value */
 	MPIPE_PROP_VID_OVERLAY_WIDTH,
-	/** Height of the plane frame in plane mode, a const uint16_t pointer */
+	/** Height of the plane frame in plane mode, a uint16_t by value */
 	MPIPE_PROP_VID_OVERLAY_HEIGHT,
 };
 

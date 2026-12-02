@@ -30,7 +30,7 @@
  * These properties extend the base transform properties.
  */
 enum mpipe_prop_aud_transform {
-	/** Gain control property for audio level adjustment */
+	/** Gain in percent of the input level (int, by value) */
 	MPIPE_PROP_AUD_TRANSFORM_GAIN = MPIPE_PROP_TRANSFORM_LAST,
 };
 

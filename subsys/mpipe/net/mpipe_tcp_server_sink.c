@@ -22,10 +22,10 @@ static int mpipe_tcp_server_sink_set_property(struct mpipe_object *obj, uint32_t
 
 	switch (key) {
 	case MPIPE_PROP_TCP_SERVER_SINK_PORT:
-		if (val == NULL) {
+		if (POINTER_TO_UINT(val) > UINT16_MAX) {
 			return -EINVAL;
 		}
-		tsink->port = *(const uint16_t *)val;
+		tsink->port = (uint16_t)POINTER_TO_UINT(val);
 		return 0;
 	default:
 		return mpipe_socket_sink_set_property(obj, key, val);
