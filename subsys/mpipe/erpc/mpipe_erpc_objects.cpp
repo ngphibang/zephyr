@@ -160,23 +160,35 @@ CodecFactory *get_codec_factory(void)
 	return codec_factory.get();
 }
 
+/*
+ * The endpoints are registered from several threads and share the instance:
+ * it is opened under the lock, as an instance being opened by another thread
+ * refuses the registration.
+ */
+int link_up(const struct device *ipc)
+{
+	int ret;
+
+	if (!device_is_ready(ipc)) {
+		return -ENODEV;
+	}
+
+	(void)k_mutex_lock(&objects_lock, K_FOREVER);
+	ret = ipc_service_open_instance(ipc);
+	(void)k_mutex_unlock(&objects_lock);
+
+	return (ret == -EALREADY) ? 0 : ret;
+}
+
 bool ipc_link_open(struct ipc_link *link, const char *ept_name, uint32_t init_delay_ms,
 		   k_timeout_t rx_timeout)
 {
 	const struct device *ipc = DEVICE_DT_GET(DT_ALIAS(erpc_ipc));
 
-	if (!device_is_ready(ipc)) {
+	/* Up since the channel or the server was created, unless that failed then */
+	if (link_up(ipc) != 0) {
 		return false;
 	}
-
-	/*
-	 * The endpoints are registered from several threads and share the
-	 * instance: have it open before any registers, as an instance being
-	 * opened by another thread refuses the registration.
-	 */
-	(void)k_mutex_lock(&objects_lock, K_FOREVER);
-	(void)ipc_service_open_instance(ipc);
-	(void)k_mutex_unlock(&objects_lock);
 
 	if (init_delay_ms > 0U) {
 		k_sleep(K_MSEC(init_delay_ms));
@@ -255,6 +267,11 @@ uint8_t servers_used;
 #endif /* CONFIG_MPIPE_ERPC_SERVER */
 
 } /* namespace */
+
+int mpipe_erpc_objects_link_up(void)
+{
+	return link_up(DEVICE_DT_GET(DT_ALIAS(erpc_ipc)));
+}
 
 #if defined(CONFIG_MPIPE_ERPC)
 erpc_client_t mpipe_erpc_objects_client_create(const char *ept_name, uint32_t init_delay_ms,

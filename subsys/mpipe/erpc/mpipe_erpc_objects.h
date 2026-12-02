@@ -24,6 +24,13 @@ extern "C" {
 #endif
 
 /*
+ * Bring up this core's side of the IPC link the clients and servers use. It
+ * does not wait for an endpoint, so it may be called at boot. 0 when the link
+ * is up, already or now, else a negative errno.
+ */
+int mpipe_erpc_objects_link_up(void);
+
+/*
  * Create an eRPC client on an endpoint of its own. The call returns once the
  * server on the other core has bound the endpoint. NULL when every client is
  * taken or when the transport could not be initialized.
