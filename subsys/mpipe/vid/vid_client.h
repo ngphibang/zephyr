@@ -21,13 +21,11 @@
  */
 
 /*
- * Initialize a pool of a client element and ask the server, once, for what it
- * needs of the buffers of that direction. Returns 0 or -ENODEV when the server
- * does not answer.
+ * Initialize a pool of a client element. The server is not asked anything:
+ * what it needs of the buffers comes with the format, see
+ * mpipe_vid_client_set_format(). Returns 0 or a negative errno.
  */
-int mpipe_vid_client_pool_init(struct mpipe_rpc_channel *channel,
-			       const struct mpipe_vid_rpc_format_api *format,
-			       enum mpipe_pad_direction direction, struct mpipe_buffer_pool *pool);
+int mpipe_vid_client_pool_init(struct mpipe_buffer_pool *pool);
 
 /*
  * The format the server gives at an index for the pad of that direction,
@@ -40,9 +38,10 @@ int mpipe_vid_client_enum_caps(struct mpipe_rpc_channel *channel,
 			       const struct mpipe_structure *filter, struct mpipe_structure *out);
 
 /*
- * Set a fixed format on the server for the pad of that direction, and give the
- * buffers of the pool the size the server states for it. Returns 0 or a
- * negative errno.
+ * Set a fixed format on the server for the pad of that direction. The pool
+ * takes what the server needs of the buffers of that direction, their number
+ * and alignment, and the size the server states for the format. Returns 0 or
+ * a negative errno, -ENODEV when the server does not say what it needs.
  */
 int mpipe_vid_client_set_format(struct mpipe_rpc_channel *channel,
 				const struct mpipe_vid_rpc_format_api *format,

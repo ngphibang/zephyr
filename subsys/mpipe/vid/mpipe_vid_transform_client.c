@@ -102,12 +102,10 @@ int mpipe_vid_transform_client_init(struct mpipe_vid_transform_client *vtc, uint
 	transform->transform_caps = mpipe_vid_transform_client_transform_caps;
 
 	/* The pad caps stay ANY until a format of the server is negotiated */
-	ret = mpipe_vid_client_pool_init(vtc->transform.channel, vtc->format, MPIPE_PAD_SINK,
-					 transform->in_pool);
+	ret = mpipe_vid_client_pool_init(transform->in_pool);
 	if (ret != 0) {
 		return ret;
 	}
 
-	return mpipe_vid_client_pool_init(vtc->transform.channel, vtc->format, MPIPE_PAD_SRC,
-					  transform->out_pool);
+	return mpipe_vid_client_pool_init(transform->out_pool);
 }

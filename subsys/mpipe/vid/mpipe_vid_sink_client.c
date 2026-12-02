@@ -65,6 +65,5 @@ int mpipe_vid_sink_client_init(struct mpipe_vid_sink_client *vsc, uint8_t id,
 
 	vsc->sink.in_pool = &vsc->in_pool.pool;
 
-	return mpipe_vid_client_pool_init(vsc->sink.channel, vsc->format, MPIPE_PAD_SINK,
-					  vsc->sink.in_pool);
+	return mpipe_vid_client_pool_init(vsc->sink.in_pool);
 }
