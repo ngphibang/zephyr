@@ -102,7 +102,8 @@ erpc_client_t mpipe_erpc_channel_lock(struct mpipe_rpc_channel *channel, uint32_
 
 	(void)k_mutex_lock(&endpoint->lock, K_FOREVER);
 
-	if (endpoint->closed) {
+	/* Closed after a timeout, or not connected yet: there is no client to take */
+	if (endpoint->closed || endpoint->client == NULL) {
 		(void)k_mutex_unlock(&endpoint->lock);
 		return NULL;
 	}
@@ -262,8 +263,20 @@ struct mpipe_rpc_channel *mpipe_erpc_channel_get(const char *ept_name, uint32_t 
 	static struct mpipe_erpc_channel channels[CONFIG_MPIPE_ERPC_CHANNELS_NUM];
 	static uint8_t used;
 	struct mpipe_erpc_channel *erpc_channel = NULL;
+	int ret;
 
 	__ASSERT_NO_MSG(ept_name != NULL);
+
+	/*
+	 * The link comes up here, when the channel is created, and only the
+	 * endpoint waits for the element to open it. A core that brings its
+	 * side up after the other core has attached to the link loses the
+	 * announcement of the endpoints, which then never bind.
+	 */
+	ret = mpipe_erpc_objects_link_up();
+	if (ret != 0) {
+		LOG_WRN("The IPC link of %s is not up yet (%d)", ept_name, ret);
+	}
 
 	(void)k_mutex_lock(&mpipe_erpc_lock, K_FOREVER);
 
