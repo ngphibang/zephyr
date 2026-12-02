@@ -161,8 +161,7 @@ int osd_init(struct mpipe_vid_overlay *overlay, const struct device *display_dev
 
 	osd.display_dev = display_dev;
 
-	return mpipe_object_set_properties((struct mpipe_object *)overlay,
-					   MPIPE_PROP_VID_OVERLAY_DRAW_CB, &cb,
-					   MPIPE_PROP_VID_OVERLAY_MODE, &mode,
-					   MPIPE_PROP_LIST_END);
+	return mpipe_object_set_properties(
+		(struct mpipe_object *)overlay, MPIPE_PROP_VID_OVERLAY_DRAW_CB, &cb,
+		MPIPE_PROP_VID_OVERLAY_MODE, MPIPE_PROP_INT(mode), MPIPE_PROP_LIST_END);
 }
