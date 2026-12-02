@@ -359,8 +359,8 @@ static int media_pipeline_init(struct mpipe *pipe, uint8_t id, int priority)
 	}
 
 	ret = mpipe_object_set_properties((struct mpipe_object *)pipe,
-					  MPIPE_PROP_PIPELINE_THREAD_PRIORITY, &priority,
-					  MPIPE_PROP_LIST_END);
+					  MPIPE_PROP_PIPELINE_THREAD_PRIORITY,
+					  MPIPE_PROP_INT(priority), MPIPE_PROP_LIST_END);
 	if (ret != 0) {
 		return ret;
 	}
@@ -399,14 +399,12 @@ static int media_build_camera(struct Media *media)
 	if (ret == 0 && CONFIG_ZEPHYRTC_CAMERA_SHARPNESS >= 0) {
 		ret = mpipe_object_set_properties(
 			(struct mpipe_object *)&media->camera, VIDEO_CID_SHARPNESS,
-			(const void *)(uintptr_t)CONFIG_ZEPHYRTC_CAMERA_SHARPNESS,
-			MPIPE_PROP_LIST_END);
+			MPIPE_PROP_INT(CONFIG_ZEPHYRTC_CAMERA_SHARPNESS), MPIPE_PROP_LIST_END);
 	}
 	if (ret == 0 && CONFIG_ZEPHYRTC_CAMERA_EXPOSURE_BIAS >= 0) {
 		ret = mpipe_object_set_properties(
 			(struct mpipe_object *)&media->camera, VIDEO_CID_AUTO_EXPOSURE_BIAS,
-			(const void *)(uintptr_t)CONFIG_ZEPHYRTC_CAMERA_EXPOSURE_BIAS,
-			MPIPE_PROP_LIST_END);
+			MPIPE_PROP_INT(CONFIG_ZEPHYRTC_CAMERA_EXPOSURE_BIAS), MPIPE_PROP_LIST_END);
 	}
 
 	/* The camera delivers the frame size the encoder memory is reserved for */
@@ -430,9 +428,10 @@ static int media_build_camera(struct Media *media)
 	}
 	if (ret == 0) {
 		ret = mpipe_object_set_properties(
-			(struct mpipe_object *)&media->encoder, MPIPE_PROP_VID_H264_ENCODER_QP, &qp,
-			MPIPE_PROP_VID_H264_ENCODER_GOP, &gop, MPIPE_PROP_VID_H264_ENCODER_SPEED,
-			&speed, MPIPE_PROP_LIST_END);
+			(struct mpipe_object *)&media->encoder, MPIPE_PROP_VID_H264_ENCODER_QP,
+			MPIPE_PROP_INT(qp), MPIPE_PROP_VID_H264_ENCODER_GOP, MPIPE_PROP_INT(gop),
+			MPIPE_PROP_VID_H264_ENCODER_SPEED, MPIPE_PROP_INT(speed),
+			MPIPE_PROP_LIST_END);
 	}
 	if (ret == 0) {
 		ret = media_video_caps(&caps, VIDEO_PIX_FMT_H264);
@@ -568,18 +567,20 @@ static int media_build_display(struct Media *media)
 						  MPIPE_PROP_LIST_END);
 	}
 	if (ret == 0) {
-		ret = mpipe_object_set_properties(
-			(struct mpipe_object *)&media->probe, MPIPE_PROP_VID_OVERLAY_DRAW_CB,
-			&probe_cb, MPIPE_PROP_VID_OVERLAY_MODE, &probe_mode, MPIPE_PROP_LIST_END);
+		ret = mpipe_object_set_properties((struct mpipe_object *)&media->probe,
+						  MPIPE_PROP_VID_OVERLAY_DRAW_CB, &probe_cb,
+						  MPIPE_PROP_VID_OVERLAY_MODE,
+						  MPIPE_PROP_INT(probe_mode), MPIPE_PROP_LIST_END);
 	}
 	if (ret == 0) {
 		ret = mpipe_object_set_properties((struct mpipe_object *)&media->display,
-						  MPIPE_PROP_DISP_SINK_X, &x,
-						  MPIPE_PROP_DISP_SINK_Y, &y, MPIPE_PROP_LIST_END);
+						  MPIPE_PROP_DISP_SINK_X, MPIPE_PROP_INT(x),
+						  MPIPE_PROP_DISP_SINK_Y, MPIPE_PROP_INT(y),
+						  MPIPE_PROP_LIST_END);
 	}
 	if (ret == 0 && CONFIG_ZEPHYRTC_DISPLAY_PLANE >= 0) {
 		ret = mpipe_object_set_properties((struct mpipe_object *)&media->display,
-						  MPIPE_PROP_DISP_SINK_PLANE, &plane,
+						  MPIPE_PROP_DISP_SINK_PLANE, MPIPE_PROP_INT(plane),
 						  MPIPE_PROP_LIST_END);
 	}
 	/* clang-format off */
@@ -637,8 +638,8 @@ static int media_build_microphone(struct Media *media)
 	}
 	if (ret == 0) {
 		ret = mpipe_object_set_properties((struct mpipe_object *)&media->microphone_gain,
-						  MPIPE_PROP_AUD_TRANSFORM_GAIN, &gain,
-						  MPIPE_PROP_LIST_END);
+						  MPIPE_PROP_AUD_TRANSFORM_GAIN,
+						  MPIPE_PROP_INT(gain), MPIPE_PROP_LIST_END);
 	}
 
 	/* One block of the microphone makes one G.711 packet */
@@ -702,21 +703,23 @@ static int media_build_headphones(struct Media *media)
 	if (ret == 0) {
 		ret = mpipe_object_set_properties(
 			(struct mpipe_object *)&media->parser, MPIPE_PROP_AUD_RAW_PARSER_SLAB_PTR,
-			&headphones_slab, MPIPE_PROP_AUD_RAW_PARSER_SAMPLE_RATE, &sample_rate,
-			MPIPE_PROP_AUD_RAW_PARSER_BITWIDTH, &bit_width,
-			MPIPE_PROP_AUD_RAW_PARSER_NUM_CHANNELS, &channels,
-			MPIPE_PROP_AUD_RAW_PARSER_FRAME_INTERVAL, &block_us, MPIPE_PROP_LIST_END);
+			&headphones_slab, MPIPE_PROP_AUD_RAW_PARSER_SAMPLE_RATE,
+			MPIPE_PROP_INT(sample_rate), MPIPE_PROP_AUD_RAW_PARSER_BITWIDTH,
+			MPIPE_PROP_INT(bit_width), MPIPE_PROP_AUD_RAW_PARSER_NUM_CHANNELS,
+			MPIPE_PROP_INT(channels), MPIPE_PROP_AUD_RAW_PARSER_FRAME_INTERVAL,
+			MPIPE_PROP_INT(block_us), MPIPE_PROP_LIST_END);
 	}
 	if (ret == 0) {
 		ret = mpipe_object_set_properties((struct mpipe_object *)&media->headphones_gain,
-						  MPIPE_PROP_AUD_TRANSFORM_GAIN, &gain,
-						  MPIPE_PROP_LIST_END);
+						  MPIPE_PROP_AUD_TRANSFORM_GAIN,
+						  MPIPE_PROP_INT(gain), MPIPE_PROP_LIST_END);
 	}
 	if (ret == 0) {
 		ret = mpipe_object_set_properties(
 			(struct mpipe_object *)&media->queue, MPIPE_PROP_BASE_QUEUE_SIZE,
-			&queue_size, MPIPE_PROP_BASE_QUEUE_LEAK, &leak,
-			MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY, &priority, MPIPE_PROP_LIST_END);
+			MPIPE_PROP_INT(queue_size), MPIPE_PROP_BASE_QUEUE_LEAK,
+			MPIPE_PROP_INT(leak), MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY,
+			MPIPE_PROP_INT(priority), MPIPE_PROP_LIST_END);
 	}
 	if (ret == 0) {
 		ret = mpipe_object_set_properties((struct mpipe_object *)&media->headphones,
@@ -1018,8 +1021,8 @@ void media_request_keyframe(Media *media)
 
 	if (media != NULL && media->video) {
 		(void)mpipe_object_set_properties((struct mpipe_object *)&media->encoder,
-						  MPIPE_PROP_VID_H264_ENCODER_KEY_FRAME, &request,
-						  MPIPE_PROP_LIST_END);
+						  MPIPE_PROP_VID_H264_ENCODER_KEY_FRAME,
+						  MPIPE_PROP_INT(request), MPIPE_PROP_LIST_END);
 	}
 }
 
