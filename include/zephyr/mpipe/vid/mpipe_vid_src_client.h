@@ -49,8 +49,9 @@ struct mpipe_vid_src_client {
  * @brief Initialize a video source client element
  *
  * The element calls its server through @p vid_channel, which an RPC backend
- * or the application provides. The channel is opened during the call, so a
- * server that cannot be reached is reported through the return value.
+ * or the application provides. The channel is opened when the element first
+ * goes from READY to PAUSED: the call does not need the server, and a server
+ * that cannot be reached fails that state change.
  *
  * @param vsrc Pointer to the video source client.
  * @param id Element identifier.
