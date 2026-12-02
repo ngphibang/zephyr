@@ -27,6 +27,8 @@
 
 #include <zephyr/mpipe/mpipe_buffer.h>
 
+struct video_buffer;
+
 /**
  * @brief Client-side video buffer pool structure.
  *
@@ -43,6 +45,20 @@ struct mpipe_vid_buffer_pool_client {
 	 * buffer that comes back then is released, not recycled.
 	 */
 	atomic_t flushing;
+	/**
+	 * The video buffers the pool allocated when it last started. One that
+	 * comes back and is not among them was handed out before a stop: it has
+	 * the size of an earlier format, and is released, not recycled.
+	 */
+	struct video_buffer *vbufs[CONFIG_VIDEO_BUFFER_POOL_NUM_MAX];
+	/** Number of entries of @ref vbufs in use */
+	uint8_t vbuf_count;
+	/**
+	 * Held by the stop while it sets @ref flushing, and by the release of a
+	 * buffer while it decides and puts the buffer in @ref fifo. A buffer then
+	 * cannot land in the FIFO after the stop has emptied it.
+	 */
+	struct k_spinlock lock;
 };
 
 /**

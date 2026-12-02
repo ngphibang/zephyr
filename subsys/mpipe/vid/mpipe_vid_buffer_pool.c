@@ -46,6 +46,16 @@ static int mpipe_vid_buffer_pool_set_config(struct mpipe_buffer_pool *pool,
 	return 0;
 }
 
+/*
+ * Take every buffer out of the list of free ones. The buffers themselves are
+ * freed through vbufs[], which also knows those that are not in the list.
+ */
+static void mpipe_vid_buffer_pool_empty_free_list(struct mpipe_vid_buffer_pool *vid_pool)
+{
+	while (k_fifo_get(&vid_pool->free_fifo, K_NO_WAIT) != NULL) {
+	}
+}
+
 static int mpipe_vid_buffer_pool_start(struct mpipe_buffer_pool *pool)
 {
 	int ret = 0;
@@ -56,6 +66,9 @@ static int mpipe_vid_buffer_pool_start(struct mpipe_buffer_pool *pool)
 			pool->config.min_buffers, CONFIG_VIDEO_BUFFER_POOL_NUM_MAX);
 		return -EINVAL;
 	}
+
+	/* A buffer that came back while the last stop was emptying the list is not free */
+	mpipe_vid_buffer_pool_empty_free_list(vid_pool);
 
 	/* Start fresh: not flushing, no buffers tracked or in-flight yet. */
 	atomic_set(&vid_pool->flushing, 0);
@@ -170,6 +183,14 @@ static int mpipe_vid_buffer_pool_stop(struct mpipe_buffer_pool *pool)
 	 * the actual free is done after unlocking.
 	 */
 	key = k_spin_lock(&vid_pool->lock);
+
+	/*
+	 * The buffers in the list are freed below. Left in it, they would be
+	 * handed out by the next run, which allocates its own. Under the lock,
+	 * so that no release puts a buffer in the list meanwhile.
+	 */
+	mpipe_vid_buffer_pool_empty_free_list(vid_pool);
+
 	for (uint8_t i = 0; i < CONFIG_VIDEO_BUFFER_POOL_NUM_MAX; i++) {
 		if (vid_pool->vbufs[i] != NULL && !vid_pool->in_flight[i]) {
 			to_free[free_count++] = vid_pool->vbufs[i];
@@ -252,18 +273,21 @@ static int mpipe_vid_buffer_pool_acquire_buffer(struct mpipe_buffer_pool *pool,
 	if (*buf == NULL) {
 		LOG_ERR("Failed to allocate a net_buf wrapper for the video buffer");
 
-		/* Undo the in-flight marker before returning the buffer. */
+		/*
+		 * Undo the in-flight marker and give the buffer back. A buffer
+		 * of the heap joins the list under the lock, as in a release.
+		 */
 		key = k_spin_lock(&vid_pool->lock);
 		idx = mpipe_vid_buffer_pool_find(vid_pool, vbuf);
 		if (idx >= 0) {
 			vid_pool->in_flight[idx] = false;
 		}
-		k_spin_unlock(&vid_pool->lock, key);
-
-		/* Re-enqueue the video buffer */
 		if (vid_pool->vid_obj->type == VIDEO_BUF_TYPE_INPUT) {
 			k_fifo_put(&vid_pool->free_fifo, vbuf);
-		} else {
+		}
+		k_spin_unlock(&vid_pool->lock, key);
+
+		if (vid_pool->vid_obj->type != VIDEO_BUF_TYPE_INPUT) {
 			(void)video_enqueue(vid_pool->vid_obj->vdev, vbuf);
 		}
 
@@ -312,14 +336,20 @@ static int mpipe_vid_buffer_pool_release_buffer(struct mpipe_buffer_pool *pool, 
 	if (flushing && idx >= 0) {
 		vid_pool->vbufs[idx] = NULL;
 	}
+	if (!flushing && idx >= 0 && vid_pool->vid_obj->type == VIDEO_BUF_TYPE_INPUT) {
+		/* In the list before a stop can take the lock and free the buffer */
+		k_fifo_put(&vid_pool->free_fifo, vbuf);
+	}
 	k_spin_unlock(&vid_pool->lock, key);
 
 	/*
 	 * Flushing: the pool has stopped, so this is the last reference to the
 	 * buffer coming home. Free it here instead of re-enqueuing it into a
-	 * stopped device.
+	 * stopped device. A buffer the pool does not track was handed out
+	 * before a stop and comes home after the next start: this run has its
+	 * own buffers, so that one is freed too.
 	 */
-	if (flushing) {
+	if (flushing || idx < 0) {
 		ret = video_buffer_release(vbuf);
 		if (ret != 0) {
 			LOG_ERR("Failed to release the video buffer");
@@ -329,7 +359,6 @@ static int mpipe_vid_buffer_pool_release_buffer(struct mpipe_buffer_pool *pool, 
 	}
 
 	if (vid_pool->vid_obj->type == VIDEO_BUF_TYPE_INPUT) {
-		k_fifo_put(&vid_pool->free_fifo, vbuf);
 		return 0;
 	}
 

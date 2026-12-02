@@ -61,6 +61,11 @@ struct mpipe_vid_convert {
 	struct k_fifo free_fifo;
 	/** Pre-allocated video buffers managed by @c out_pool */
 	struct video_buffer *vbufs[CONFIG_VIDEO_BUFFER_POOL_NUM_MAX];
+	/** Whether an element holds the buffer of the same index, read and written under the lock
+	 */
+	bool in_flight[CONFIG_VIDEO_BUFFER_POOL_NUM_MAX];
+	/** Protects vbufs and in_flight against a release that meets a stop */
+	struct k_spinlock lock;
 	/** Number of allocated video buffers */
 	uint8_t vbuf_count;
 	/** Selected conversion descriptor based on negotiated caps */
