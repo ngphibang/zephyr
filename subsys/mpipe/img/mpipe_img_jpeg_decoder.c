@@ -91,7 +91,6 @@ static void mpipe_img_jpeg_decoder_out_pool_init(struct mpipe_img_jpeg_decoder *
 	(void)mpipe_buffer_pool_set_req_config(&dec->out_pool, &pool_req);
 	dec->out_pool.acquire_buffer = mpipe_img_jpeg_decoder_out_pool_acquire;
 	dec->out_pool.release_buffer = mpipe_img_jpeg_decoder_out_pool_release;
-	dec->out_pool.started = true; /* net_buf pool is static; no explicit start */
 }
 
 static int mpipe_img_jpeg_decoder_decode_one(struct mpipe_img_jpeg_decoder *dec,

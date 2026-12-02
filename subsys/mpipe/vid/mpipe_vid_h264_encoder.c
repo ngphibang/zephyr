@@ -103,7 +103,6 @@ static void mpipe_vid_h264_encoder_out_pool_init(struct mpipe_vid_h264_encoder *
 	(void)mpipe_buffer_pool_set_req_config(&enc->out_pool, &pool_req);
 	enc->out_pool.acquire_buffer = mpipe_vid_h264_encoder_out_pool_acquire;
 	enc->out_pool.release_buffer = mpipe_vid_h264_encoder_out_pool_release;
-	enc->out_pool.started = true; /* net_buf pool is static; no explicit start */
 }
 
 /* Create the encoder for the negotiated frame size */

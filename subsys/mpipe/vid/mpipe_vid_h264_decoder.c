@@ -113,7 +113,6 @@ static void mpipe_vid_h264_decoder_out_pool_init(struct mpipe_vid_h264_decoder *
 	(void)mpipe_buffer_pool_set_req_config(&dec->out_pool, &pool_req);
 	dec->out_pool.acquire_buffer = mpipe_vid_h264_decoder_out_pool_acquire;
 	dec->out_pool.release_buffer = mpipe_vid_h264_decoder_out_pool_release;
-	dec->out_pool.started = true; /* net_buf pool is static; no explicit start */
 }
 
 /* Offset of the next start code at or after @p from, @p size when there is none */
