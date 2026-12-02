@@ -437,7 +437,6 @@ int mpipe_nn_runner_init(struct mpipe_nn_runner *runner, uint8_t id)
 		.size = 0,
 		.align = 1,
 		.min_buffers = CONFIG_MPIPE_NN_RUNNER_POOL_NUM,
-		.max_buffers = CONFIG_MPIPE_NN_RUNNER_POOL_NUM,
 	};
 
 	mpipe_buffer_pool_init(&runner->out_pool);

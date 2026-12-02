@@ -37,7 +37,7 @@ enum mpipe_prop_nn {
 	/** Backend working memory, a const struct mpipe_nn_arena pointer, copied */
 	MPIPE_PROP_NN_ARENA,
 	/**
-	 * Quantization zero point of the converter, an int32_t pointer: the
+	 * Quantization zero point of the converter, an int32_t by value: the
 	 * value added to each 8-bit sample before it is stored, clamped to the
 	 * tensor type's range. Unset, samples are stored as raw bytes. A model
 	 * trained on pixels scaled to -1..1, the stock person detection model
@@ -45,7 +45,7 @@ enum mpipe_prop_nn {
 	 */
 	MPIPE_PROP_NN_CONVERTER_ZERO_POINT,
 	/**
-	 * Kind of results to decode, a uint8_t pointer, an mpipe_nn_results_type
+	 * Kind of results to decode, a uint8_t by value, an mpipe_nn_results_type
 	 * value; classification by default
 	 */
 	MPIPE_PROP_NN_DECODER_TYPE,

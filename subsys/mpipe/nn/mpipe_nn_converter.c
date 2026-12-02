@@ -609,7 +609,14 @@ static int nn_converter_decide_buffer_pool(struct mpipe_transform *self,
 	self->out_pool = &conv->out_pool;
 
 	if (down_pool != NULL) {
-		self->out_pool = down_pool;
+		int ret = mpipe_buffer_pool_adopt(down_pool, &query->pool_cfg);
+
+		if (ret == 0) {
+			self->out_pool = down_pool;
+		} else {
+			LOG_WRN("The offered pool refused %u buffers (%d): using its own",
+				query->pool_cfg.min_buffers, ret);
+		}
 	}
 
 	return 0;
@@ -735,10 +742,7 @@ static int nn_converter_set_property(struct mpipe_object *obj, uint32_t key, con
 
 	switch (key) {
 	case MPIPE_PROP_NN_CONVERTER_ZERO_POINT:
-		if (val == NULL) {
-			return -EINVAL;
-		}
-		conv->zero_point = *(const int32_t *)val;
+		conv->zero_point = (int32_t)POINTER_TO_INT(val);
 		conv->zero_point_set = true;
 
 		return 0;
@@ -826,7 +830,6 @@ int mpipe_nn_converter_init(struct mpipe_nn_converter *conv, uint8_t id)
 		.size = 0,
 		.align = 1,
 		.min_buffers = CONFIG_MPIPE_NN_CONVERTER_POOL_NUM,
-		.max_buffers = CONFIG_MPIPE_NN_CONVERTER_POOL_NUM,
 	};
 
 	mpipe_buffer_pool_init(&conv->out_pool);

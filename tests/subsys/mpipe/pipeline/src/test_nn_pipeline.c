@@ -267,8 +267,8 @@ ZTEST_F(test_nn_pipeline, test_pipeline_nn_detection_nms)
 					       MPIPE_PROP_NN_MODEL, &model, MPIPE_PROP_LIST_END),
 		   "Failed to set the detector model");
 	zassert_ok(mpipe_object_set_properties((struct mpipe_object *)&fixture->decoder,
-					       MPIPE_PROP_NN_DECODER_TYPE, &decode_type,
-					       MPIPE_PROP_LIST_END),
+					       MPIPE_PROP_NN_DECODER_TYPE,
+					       MPIPE_PROP_INT(decode_type), MPIPE_PROP_LIST_END),
 		   "Failed to set the decode type");
 
 	nn_pipeline_stream(fixture, 0);
