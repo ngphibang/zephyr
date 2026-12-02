@@ -48,8 +48,9 @@ struct mpipe_vid_sink_client {
  * @brief Initialize a video sink client element
  *
  * The element calls its server through @p vid_channel, which an RPC backend
- * or the application provides. The channel is opened during the call, so a
- * server that cannot be reached is reported through the return value.
+ * or the application provides. The channel is opened when the element first
+ * goes from READY to PAUSED: the call does not need the server, and a server
+ * that cannot be reached fails that state change.
  *
  * @param vsc Pointer to the video sink client.
  * @param id Element identifier.
