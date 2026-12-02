@@ -383,20 +383,49 @@ static int vid_overlay_propose_buffer_pool(struct mpipe_transform *self,
 	return 0;
 }
 
-/* Give the buffers back to the video buffer heap and empty the list of free ones */
+/* Index of a buffer of the current run, -1 for a buffer the pool does not track */
+static int vid_overlay_pool_find(const struct mpipe_vid_overlay *overlay,
+				 const struct video_buffer *vbuf)
+{
+	for (uint8_t i = 0; i < overlay->vbuf_count; i++) {
+		if (overlay->vbufs[i] == vbuf) {
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+/*
+ * Empty the list of free buffers and give them back to the video buffer heap.
+ * A buffer an element still holds is not freed here: the pool forgets it, and
+ * its release frees it, so that it cannot join a later run.
+ */
 static void vid_overlay_pool_free_buffers(struct mpipe_vid_overlay *overlay)
 {
+	struct video_buffer *to_free[CONFIG_VIDEO_BUFFER_POOL_NUM_MAX];
+	uint8_t free_count = 0;
+	k_spinlock_key_t key;
+
+	/* Under the lock, so that no release puts a buffer in the list meanwhile */
+	key = k_spin_lock(&overlay->lock);
 	while (k_fifo_get(&overlay->free_fifo, K_NO_WAIT) != NULL) {
 	}
 
 	for (uint8_t i = 0; i < overlay->vbuf_count; i++) {
-		if (overlay->vbufs[i] != NULL) {
-			(void)video_buffer_release(overlay->vbufs[i]);
-			overlay->vbufs[i] = NULL;
+		if (overlay->vbufs[i] != NULL && !overlay->in_flight[i]) {
+			to_free[free_count] = overlay->vbufs[i];
+			free_count++;
 		}
+		overlay->vbufs[i] = NULL;
+		overlay->in_flight[i] = false;
 	}
-
 	overlay->vbuf_count = 0;
+	k_spin_unlock(&overlay->lock, key);
+
+	for (uint8_t i = 0; i < free_count; i++) {
+		(void)video_buffer_release(to_free[i]);
+	}
 }
 
 /* Frame-sized output buffers come from the video buffer heap */
@@ -445,6 +474,8 @@ static int vid_overlay_pool_acquire(struct mpipe_buffer_pool *pool, struct net_b
 	struct mpipe_vid_overlay *overlay = CONTAINER_OF(pool, struct mpipe_vid_overlay, out_pool);
 	struct video_buffer *vbuf;
 	struct mpipe_buffer_meta *meta;
+	k_spinlock_key_t key;
+	int idx;
 
 	__ASSERT_NO_MSG(pool != NULL);
 	__ASSERT_NO_MSG(out != NULL);
@@ -454,9 +485,32 @@ static int vid_overlay_pool_acquire(struct mpipe_buffer_pool *pool, struct net_b
 		return -ENOBUFS;
 	}
 
+	/* A stop that came in between has freed the buffer: it is not the pool's any more */
+	key = k_spin_lock(&overlay->lock);
+	idx = vid_overlay_pool_find(overlay, vbuf);
+	if (idx >= 0) {
+		overlay->in_flight[idx] = true;
+	}
+	k_spin_unlock(&overlay->lock, key);
+
+	if (idx < 0) {
+		return -EPIPE;
+	}
+
 	*out = net_buf_alloc_with_data(pool->nb_pool, vbuf->buffer, vbuf->size, K_NO_WAIT);
 	if (*out == NULL) {
-		k_fifo_put(&overlay->free_fifo, vbuf);
+		key = k_spin_lock(&overlay->lock);
+		idx = vid_overlay_pool_find(overlay, vbuf);
+		if (idx >= 0) {
+			overlay->in_flight[idx] = false;
+			k_fifo_put(&overlay->free_fifo, vbuf);
+		}
+		k_spin_unlock(&overlay->lock, key);
+
+		if (idx < 0) {
+			(void)video_buffer_release(vbuf);
+		}
+
 		return -ENOBUFS;
 	}
 
@@ -475,13 +529,29 @@ static int vid_overlay_pool_release(struct mpipe_buffer_pool *pool, struct net_b
 {
 	struct mpipe_vid_overlay *overlay = CONTAINER_OF(pool, struct mpipe_vid_overlay, out_pool);
 	struct video_buffer *vbuf;
+	k_spinlock_key_t key;
+	int idx;
 
 	__ASSERT_NO_MSG(pool != NULL);
 	__ASSERT_NO_MSG(buf != NULL);
 
 	vbuf = (struct video_buffer *)mpipe_buffer_get_meta(buf)->driver_buf;
-	if (vbuf != NULL) {
+	if (vbuf == NULL) {
+		return 0;
+	}
+
+	key = k_spin_lock(&overlay->lock);
+	idx = vid_overlay_pool_find(overlay, vbuf);
+	if (idx >= 0) {
+		/* In the list before a stop can take the lock and free the buffer */
+		overlay->in_flight[idx] = false;
 		k_fifo_put(&overlay->free_fifo, vbuf);
+	}
+	k_spin_unlock(&overlay->lock, key);
+
+	if (idx < 0) {
+		/* A buffer of a run that was stopped: the pool forgot it, so it is freed */
+		(void)video_buffer_release(vbuf);
 	}
 
 	return 0;

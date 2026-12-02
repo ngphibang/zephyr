@@ -57,20 +57,49 @@ static inline uint32_t vid_convert_frame_size(uint32_t pixfmt, uint16_t width, u
 	return (uint32_t)width * (uint32_t)height * video_bits_per_pixel(pixfmt) / BITS_PER_BYTE;
 }
 
-/* Give the buffers back to the video buffer heap and empty the list of free ones */
+/* Index of a buffer of the current run, -1 for a buffer the pool does not track */
+static int vid_convert_pool_find(const struct mpipe_vid_convert *conv,
+				 const struct video_buffer *vbuf)
+{
+	for (uint8_t i = 0; i < conv->vbuf_count; i++) {
+		if (conv->vbufs[i] == vbuf) {
+			return i;
+		}
+	}
+
+	return -1;
+}
+
+/*
+ * Empty the list of free buffers and give them back to the video buffer heap.
+ * A buffer an element still holds is not freed here: the pool forgets it, and
+ * its release frees it, so that it cannot join a later run.
+ */
 static void vid_convert_pool_free_buffers(struct mpipe_vid_convert *conv)
 {
+	struct video_buffer *to_free[CONFIG_VIDEO_BUFFER_POOL_NUM_MAX];
+	uint8_t free_count = 0;
+	k_spinlock_key_t key;
+
+	/* Under the lock, so that no release puts a buffer in the list meanwhile */
+	key = k_spin_lock(&conv->lock);
 	while (k_fifo_get(&conv->free_fifo, K_NO_WAIT) != NULL) {
 	}
 
 	for (uint8_t i = 0; i < conv->vbuf_count; i++) {
-		if (conv->vbufs[i] != NULL) {
-			(void)video_buffer_release(conv->vbufs[i]);
-			conv->vbufs[i] = NULL;
+		if (conv->vbufs[i] != NULL && !conv->in_flight[i]) {
+			to_free[free_count] = conv->vbufs[i];
+			free_count++;
 		}
+		conv->vbufs[i] = NULL;
+		conv->in_flight[i] = false;
 	}
-
 	conv->vbuf_count = 0;
+	k_spin_unlock(&conv->lock, key);
+
+	for (uint8_t i = 0; i < free_count; i++) {
+		(void)video_buffer_release(to_free[i]);
+	}
 }
 
 static int vid_convert_pool_start(struct mpipe_buffer_pool *pool)
@@ -126,6 +155,8 @@ static int vid_convert_pool_acquire(struct mpipe_buffer_pool *pool, struct net_b
 	struct video_buffer *vbuf;
 	struct mpipe_buffer_meta *meta;
 	struct mpipe_vid_convert *conv;
+	k_spinlock_key_t key;
+	int idx;
 
 	__ASSERT_NO_MSG(pool != NULL);
 	__ASSERT_NO_MSG(out != NULL);
@@ -137,9 +168,32 @@ static int vid_convert_pool_acquire(struct mpipe_buffer_pool *pool, struct net_b
 		return -ENOBUFS;
 	}
 
+	/* A stop that came in between has freed the buffer: it is not the pool's any more */
+	key = k_spin_lock(&conv->lock);
+	idx = vid_convert_pool_find(conv, vbuf);
+	if (idx >= 0) {
+		conv->in_flight[idx] = true;
+	}
+	k_spin_unlock(&conv->lock, key);
+
+	if (idx < 0) {
+		return -EPIPE;
+	}
+
 	*out = net_buf_alloc_with_data(pool->nb_pool, vbuf->buffer, vbuf->size, K_NO_WAIT);
 	if (*out == NULL) {
-		k_fifo_put(&conv->free_fifo, vbuf);
+		key = k_spin_lock(&conv->lock);
+		idx = vid_convert_pool_find(conv, vbuf);
+		if (idx >= 0) {
+			conv->in_flight[idx] = false;
+			k_fifo_put(&conv->free_fifo, vbuf);
+		}
+		k_spin_unlock(&conv->lock, key);
+
+		if (idx < 0) {
+			(void)video_buffer_release(vbuf);
+		}
+
 		return -ENOBUFS;
 	}
 
@@ -158,6 +212,8 @@ static int vid_convert_pool_release(struct mpipe_buffer_pool *pool, struct net_b
 {
 	struct video_buffer *vbuf;
 	struct mpipe_vid_convert *conv;
+	k_spinlock_key_t key;
+	int idx;
 
 	__ASSERT_NO_MSG(pool != NULL);
 	__ASSERT_NO_MSG(buf != NULL);
@@ -165,8 +221,22 @@ static int vid_convert_pool_release(struct mpipe_buffer_pool *pool, struct net_b
 	conv = CONTAINER_OF(pool, struct mpipe_vid_convert, out_pool);
 
 	vbuf = (struct video_buffer *)mpipe_buffer_get_meta(buf)->driver_buf;
-	if (vbuf != NULL) {
+	if (vbuf == NULL) {
+		return 0;
+	}
+
+	key = k_spin_lock(&conv->lock);
+	idx = vid_convert_pool_find(conv, vbuf);
+	if (idx >= 0) {
+		/* In the list before a stop can take the lock and free the buffer */
+		conv->in_flight[idx] = false;
 		k_fifo_put(&conv->free_fifo, vbuf);
+	}
+	k_spin_unlock(&conv->lock, key);
+
+	if (idx < 0) {
+		/* A buffer of a run that was stopped: the pool forgot it, so it is freed */
+		(void)video_buffer_release(vbuf);
 	}
 
 	return 0;
