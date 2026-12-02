@@ -118,3 +118,58 @@ ZTEST_F(test_vid_src, test_stop_and_play_again)
 			      (long)atomic_get(&seen.empty_frames));
 	}
 }
+
+/* One buffer to make views of, so that a test can hold every shared buffer header */
+NET_BUF_POOL_FIXED_DEFINE(header_parent_pool, 1, 16, sizeof(struct mpipe_buffer_meta),
+			  mpipe_buffer_destroy);
+
+/*
+ * The frames of a camera are video buffers wrapped in headers of the shared
+ * pool. When no header is left the source cannot wrap a frame: the frame goes
+ * back to the driver, the stream ends with an error, and the stop that follows
+ * frees every buffer once. The next run must then work as the first one.
+ */
+ZTEST_F(test_vid_src, test_a_run_without_a_buffer_header_can_be_played_again)
+{
+	struct mpipe_element *pipe = (struct mpipe_element *)&fixture->pipeline;
+	struct net_buf *views[CONFIG_MPIPE_NET_BUF_POOL_COUNT];
+	struct net_buf *parent = net_buf_alloc_len(&header_parent_pool, 16, K_NO_WAIT);
+
+	zassert_not_null(parent);
+	mpipe_buffer_get_meta(parent)->pool = NULL;
+	mpipe_buffer_get_meta(parent)->parent = NULL;
+	mpipe_buffer_get_meta(parent)->bytes_used = 16;
+
+	for (uint8_t i = 0; i < ARRAY_SIZE(views); i++) {
+		views[i] = mpipe_buffer_view(parent, 0, 1, K_NO_WAIT);
+		zassert_not_null(views[i], "header %u", i);
+	}
+	zassert_is_null(mpipe_buffer_view(parent, 0, 1, K_NO_WAIT), "a header is left");
+
+	k_sem_init(&seen.frame, 0, K_SEM_MAX_LIMIT);
+	atomic_set(&seen.empty_frames, 0);
+
+	zassert_ok(mpipe_element_set_state(pipe, MPIPE_STATE_PLAYING));
+	zassert_equal(k_sem_take(&seen.frame, K_MSEC(300)), -EAGAIN,
+		      "a frame arrived without a header to wrap it");
+	zassert_ok(mpipe_element_set_state(pipe, MPIPE_STATE_READY), "the stop failed");
+
+	for (uint8_t i = 0; i < ARRAY_SIZE(views); i++) {
+		net_buf_unref(views[i]);
+	}
+	net_buf_unref(parent);
+
+	for (uint8_t run = 0; run < 2U; run++) {
+		k_sem_init(&seen.frame, 0, K_SEM_MAX_LIMIT);
+
+		zassert_ok(mpipe_element_set_state(pipe, MPIPE_STATE_PLAYING), "run %u", run);
+		for (uint8_t i = 0; i < FRAMES_PER_RUN; i++) {
+			zassert_ok(k_sem_take(&seen.frame, K_SECONDS(2)),
+				   "run %u: frame %u did not arrive", run, i);
+		}
+
+		k_sleep(K_MSEC(100));
+		zassert_ok(mpipe_element_set_state(pipe, MPIPE_STATE_READY), "run %u", run);
+		zassert_equal(atomic_get(&seen.empty_frames), 0);
+	}
+}
