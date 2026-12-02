@@ -96,7 +96,6 @@ static void mpipe_vid_h264_encoder_out_pool_init(struct mpipe_vid_h264_encoder *
 		.size = CONFIG_MPIPE_VID_H264_ENCODER_MAX_OUT_FRAME_SIZE,
 		.align = 1,
 		.min_buffers = CONFIG_MPIPE_VID_H264_ENCODER_POOL_NUM,
-		.max_buffers = CONFIG_MPIPE_VID_H264_ENCODER_POOL_NUM,
 	};
 
 	mpipe_buffer_pool_init(&enc->out_pool);

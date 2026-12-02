@@ -516,7 +516,6 @@ int mpipe_vid_overlay_init(struct mpipe_vid_overlay *overlay, uint8_t id)
 		.size = 0,
 		.align = 1,
 		.min_buffers = 1,
-		.max_buffers = CONFIG_VIDEO_BUFFER_POOL_NUM_MAX,
 	};
 
 	(void)mpipe_buffer_pool_set_req_config(&overlay->out_pool, &pool_req);
