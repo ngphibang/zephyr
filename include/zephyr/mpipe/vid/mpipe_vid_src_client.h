@@ -41,8 +41,6 @@ struct mpipe_vid_src_client {
 	struct mpipe_vid_buffer_pool_client pool;
 	/** Format calls to the server */
 	const struct mpipe_vid_rpc_format_api *format;
-	/** What gives a free buffer of the pool, before the server fills it */
-	int (*pool_acquire)(struct mpipe_buffer_pool *pool, struct net_buf **buf);
 };
 
 /**

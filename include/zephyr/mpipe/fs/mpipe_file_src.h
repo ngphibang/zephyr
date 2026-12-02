@@ -48,10 +48,8 @@ enum mpipe_prop_fs_src {
 struct mpipe_file_src {
 	/** Base source element. */
 	struct mpipe_src src;
-	/** Buffer pool used by this source. */
+	/** The element's own pool, used when no element downstream offers one. */
 	struct mpipe_buffer_pool pool;
-	/** Downstream-proposed buffer pool (may be NULL). */
-	struct mpipe_buffer_pool *downstream_pool;
 	/** File handle. */
 	struct fs_file_t file;
 	/** Whether the file is currently open. */

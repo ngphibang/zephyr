@@ -41,25 +41,10 @@ static int mpipe_vid_src_client_set_caps(struct mpipe_src *src, const struct mpi
 	return mpipe_pad_set_caps(&src->src_pad, caps);
 }
 
-/* A free buffer of the pool, filled by the server */
-static int mpipe_vid_src_client_acquire_buffer(struct mpipe_buffer_pool *pool, struct net_buf **buf)
+/* The server fills each free buffer of the pool */
+static int mpipe_vid_src_client_fill(struct mpipe_src *src, struct net_buf *buf)
 {
-	struct mpipe_vid_src_client *vsrc =
-		CONTAINER_OF(pool, struct mpipe_vid_src_client, pool.pool);
-	int ret;
-
-	ret = vsrc->pool_acquire(pool, buf);
-	if (ret != 0) {
-		return ret;
-	}
-
-	ret = mpipe_src_client_fill(&vsrc->src, *buf);
-	if (ret != 0) {
-		net_buf_unref(*buf);
-		*buf = NULL;
-	}
-
-	return ret;
+	return mpipe_src_client_fill((struct mpipe_src_client *)src, buf);
 }
 
 int mpipe_vid_src_client_init(struct mpipe_vid_src_client *vsrc, uint8_t id,
@@ -93,9 +78,7 @@ int mpipe_vid_src_client_init(struct mpipe_vid_src_client *vsrc, uint8_t id,
 		return ret;
 	}
 
-	/* The server fills each buffer the pool gives */
-	vsrc->pool_acquire = src->pool->acquire_buffer;
-	src->pool->acquire_buffer = mpipe_vid_src_client_acquire_buffer;
+	src->fill = mpipe_vid_src_client_fill;
 
 	return 0;
 }
