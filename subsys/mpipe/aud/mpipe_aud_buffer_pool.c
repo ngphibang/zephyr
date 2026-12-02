@@ -75,8 +75,8 @@ static int mpipe_aud_buffer_pool_config(struct mpipe_buffer_pool *pool,
 
 	pool->config.size = (bit_width / BITS_PER_BYTE) * (sample_rate * frame_interval / 1000000) *
 			    num_of_channel;
-	/* The address needs to be aligned to the size of the DMA transfer */
-	required_align = bit_width >> 3;
+	/* Aligned to the size of a sample, as a power of two: 4 bytes for 24-bit samples */
+	required_align = (uint32_t)NHPOT(bit_width / BITS_PER_BYTE);
 	pool->config.align = MAX(AUD_BUFFER_POOL_BASE_ALIGN, required_align);
 
 	if (pool->config.size * pool->config.min_buffers > AUD_BUFFER_POOL_SIZE) {
