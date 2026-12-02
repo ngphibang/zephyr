@@ -60,14 +60,21 @@ static int mpipe_file_src_get_property(struct mpipe_object *obj, uint32_t key, v
 	}
 }
 
+/* Read into the pool an element downstream offers, or into the static one */
 static int mpipe_file_src_decide_buffer_pool(struct mpipe_src *src, struct mpipe_dispatch *query)
 {
 	struct mpipe_file_src *fsrc = (struct mpipe_file_src *)src;
 
-	fsrc->downstream_pool = query->pool;
+	/* Set on every negotiation: the offer of the last one may be gone */
+	if (query->pool != NULL && query->pool->acquire_buffer != NULL) {
+		src->pool = query->pool;
+		return 0;
+	}
+
+	src->pool = &fsrc->pool;
 
 	/* Reading into the static pool: downstream must not hold more than it has */
-	if (query->pool == NULL && query->pool_cfg.min_buffers > CONFIG_MPIPE_FS_NUM_BUFS) {
+	if (query->pool_cfg.min_buffers > CONFIG_MPIPE_FS_NUM_BUFS) {
 		LOG_ERR("Downstream holds up to %u chunks, CONFIG_MPIPE_FS_NUM_BUFS=%u",
 			query->pool_cfg.min_buffers, CONFIG_MPIPE_FS_NUM_BUFS);
 		return -ENOBUFS;
@@ -76,30 +83,24 @@ static int mpipe_file_src_decide_buffer_pool(struct mpipe_src *src, struct mpipe
 	return 0;
 }
 
-static int mpipe_file_src_read_chunk(struct mpipe_file_src *fsrc, struct net_buf *buf)
+/* Read the next chunk of the file into a free buffer of the pool */
+static int mpipe_file_src_fill(struct mpipe_src *src, struct net_buf *buf)
 {
+	struct mpipe_file_src *fsrc = (struct mpipe_file_src *)src;
 	struct mpipe_buffer_meta *m = mpipe_buffer_get_meta(buf);
-	uint32_t cap;
 	ssize_t rd;
 
 	if (!fsrc->file_open || fsrc->path == NULL) {
 		return -EINVAL;
 	}
 
-	cap = m && m->pool ? m->pool->config.size : 0;
-	if (cap == 0) {
-		/* Fall back to net_buf's own size when available */
-		cap = buf->size;
-	}
-
-	uint32_t to_read = MIN(fsrc->blocksize, cap);
-
-	rd = fs_read(&fsrc->file, buf->data, to_read);
+	rd = fs_read(&fsrc->file, buf->data, MIN(fsrc->blocksize, buf->size));
 	if (rd < 0) {
 		return (int)rd;
 	}
 
 	m->bytes_used = (uint32_t)rd;
+	m->pts = 0;
 	buf->len = (uint32_t)rd;
 
 	if (rd == 0) {
@@ -110,47 +111,25 @@ static int mpipe_file_src_read_chunk(struct mpipe_file_src *fsrc, struct net_buf
 	return 0;
 }
 
+/* A free chunk of the static pool */
 static int mpipe_file_src_pool_acquire_buffer(struct mpipe_buffer_pool *pool, struct net_buf **buf)
 {
-	struct mpipe_file_src *fsrc = CONTAINER_OF(pool, struct mpipe_file_src, pool);
-	struct net_buf *out = NULL;
 	struct mpipe_buffer_meta *m;
-	int ret;
 
 	__ASSERT_NO_MSG(buf != NULL);
 
-	if (fsrc->downstream_pool != NULL && fsrc->downstream_pool->acquire_buffer != NULL) {
-		if (fsrc->downstream_pool->acquire_buffer(fsrc->downstream_pool, &out) != 0 ||
-		    out == NULL) {
-			return -ENOBUFS;
-		}
-
-		m = mpipe_buffer_get_meta(out);
-		m->bytes_used = 0;
-		m->pts = 0;
-		out->len = 0;
-	} else {
-		out = net_buf_alloc_len(&mpipe_fs_nb_pool, CONFIG_MPIPE_FS_BLOCK_SIZE, K_NO_WAIT);
-		if (out == NULL) {
-			return -ENOBUFS;
-		}
-
-		m = mpipe_buffer_get_meta(out);
-		m->pool = &fsrc->pool;
-		m->bytes_used = 0;
-		m->pts = 0;
-		m->driver_buf = NULL;
-		m->priv = NULL;
-		out->len = 0;
+	*buf = net_buf_alloc_len(&mpipe_fs_nb_pool, CONFIG_MPIPE_FS_BLOCK_SIZE, K_NO_WAIT);
+	if (*buf == NULL) {
+		return -ENOBUFS;
 	}
 
-	ret = mpipe_file_src_read_chunk(fsrc, out);
-	if (ret != 0) {
-		net_buf_unref(out);
-		return ret;
-	}
-
-	*buf = out;
+	m = mpipe_buffer_get_meta(*buf);
+	m->pool = pool;
+	m->bytes_used = 0;
+	m->pts = 0;
+	m->driver_buf = NULL;
+	m->priv = NULL;
+	(*buf)->len = 0;
 
 	return 0;
 }
@@ -159,7 +138,6 @@ static int mpipe_file_src_pool_release_buffer(struct mpipe_buffer_pool *pool, st
 {
 	ARG_UNUSED(pool);
 
-	/* Only used for buffers allocated from mpipe_fs_nb_pool (meta->pool = &fsrc->pool). */
 	if (buf != NULL) {
 		struct mpipe_buffer_meta *m = mpipe_buffer_get_meta(buf);
 
@@ -237,11 +215,11 @@ int mpipe_file_src_init(struct mpipe_file_src *fsrc, uint8_t id)
 	self->change_state = mpipe_file_src_change_state;
 
 	src->decide_buffer_pool = mpipe_file_src_decide_buffer_pool;
+	src->fill = mpipe_file_src_fill;
 	src->pool = &fsrc->pool;
 
 	mpipe_buffer_pool_init(&fsrc->pool);
 
-	fsrc->downstream_pool = NULL;
 	fsrc->path = NULL;
 	fsrc->file_open = false;
 	fsrc->blocksize = CONFIG_MPIPE_FS_BLOCK_SIZE;
