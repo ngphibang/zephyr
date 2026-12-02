@@ -84,7 +84,6 @@ static void mpipe_img_jpeg_decoder_out_pool_init(struct mpipe_img_jpeg_decoder *
 		.size = CONFIG_MPIPE_IMG_JPEG_DECODER_MAX_OUT_FRAME_SIZE,
 		.align = 1,
 		.min_buffers = CONFIG_MPIPE_IMG_JPEG_DECODER_POOL_NUM,
-		.max_buffers = CONFIG_MPIPE_IMG_JPEG_DECODER_POOL_NUM,
 	};
 
 	mpipe_buffer_pool_init(&dec->out_pool);
