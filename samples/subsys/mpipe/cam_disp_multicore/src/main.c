@@ -55,7 +55,7 @@ int main(void)
 	}
 
 	/* The source is reached through an eRPC channel; its init waits for the server */
-	ret = mpipe_erpc_vid_channel_get(CAM_ENDPOINT, 0U, &cam_channel);
+	ret = mpipe_erpc_vid_channel_get(NULL, CAM_ENDPOINT, 0U, &cam_channel);
 	if (ret < 0) {
 		goto err;
 	}

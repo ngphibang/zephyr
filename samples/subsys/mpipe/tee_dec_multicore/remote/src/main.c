@@ -226,7 +226,8 @@ static void check_thread(void *p1, void *p2, void *p3)
 	ARG_UNUSED(p2);
 	ARG_UNUSED(p3);
 
-	(void)mpipe_erpc_vid_server_run(check_servers, ARRAY_SIZE(check_servers), CHECK_ENDPOINT);
+	(void)mpipe_erpc_vid_server_run(check_servers, ARRAY_SIZE(check_servers), NULL,
+					CHECK_ENDPOINT);
 }
 
 K_THREAD_STACK_DEFINE(check_stack, CONFIG_CHECK_STACK_SIZE);
@@ -257,7 +258,7 @@ int main(void)
 			      check_thread, NULL, NULL, NULL, CONFIG_MAIN_THREAD_PRIORITY, 0,
 			      K_NO_WAIT);
 
-	(void)mpipe_erpc_vid_server_run(dec_servers, ARRAY_SIZE(dec_servers), DEC_ENDPOINT);
+	(void)mpipe_erpc_vid_server_run(dec_servers, ARRAY_SIZE(dec_servers), NULL, DEC_ENDPOINT);
 
 err:
 	LOG_ERR("Aborting sample");

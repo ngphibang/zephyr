@@ -209,11 +209,11 @@ int main(void)
 		goto err;
 	}
 	/* Each client has an eRPC channel of its own, to function 0 of its endpoint */
-	ret = mpipe_erpc_vid_channel_get(DEC_ENDPOINT, 0U, &dec_channel);
+	ret = mpipe_erpc_vid_channel_get(NULL, DEC_ENDPOINT, 0U, &dec_channel);
 	if (ret < 0) {
 		goto err;
 	}
-	ret = mpipe_erpc_vid_channel_get(CHECK_ENDPOINT, 0U, &check_channel);
+	ret = mpipe_erpc_vid_channel_get(NULL, CHECK_ENDPOINT, 0U, &check_channel);
 	if (ret < 0) {
 		goto err;
 	}

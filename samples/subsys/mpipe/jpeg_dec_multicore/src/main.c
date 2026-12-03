@@ -168,7 +168,8 @@ int main(void)
 		goto err;
 	}
 	/* The decoder is reached through an eRPC channel; the call below waits for its server */
-	ret = mpipe_erpc_vid_channel_get(JPEG_DEC_ENDPOINT, JPEG_DEC_FUNCTION, &jpeg_dec_channel);
+	ret = mpipe_erpc_vid_channel_get(NULL, JPEG_DEC_ENDPOINT, JPEG_DEC_FUNCTION,
+					 &jpeg_dec_channel);
 	if (ret < 0) {
 		goto err;
 	}
