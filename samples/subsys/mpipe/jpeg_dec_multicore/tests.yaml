@@ -1,24 +1,31 @@
 sample:
   name: Multi-core MJPEG file decode pipeline
 
+common:
+  tags:
+    - mpipe
+    - video
+    - filesystem
+  platform_allow:
+    - mimxrt1170_evk@B/mimxrt1176/cm7
+  integration_platforms:
+    - mimxrt1170_evk@B/mimxrt1176/cm7
+  modules:
+    - erpc
+    - jpegdec
+  sysbuild: true
+  harness: console
+  harness_config:
+    type: one_line
+    regex:
+      - "end of stream"
+
 tests:
   sample.mpipe.jpeg_dec_multicore:
-    tags:
-      - mpipe
-      - video
-      - filesystem
-    platform_allow:
-      - mimxrt1170_evk@B/mimxrt1176/cm7
-    integration_platforms:
-      - mimxrt1170_evk@B/mimxrt1176/cm7
-    modules:
-      - erpc
-      - jpegdec
-    sysbuild: true
-    harness: console
     extra_args:
       - jpeg_dec_multicore_SHIELD="rk055hdmipi4ma0"
-    harness_config:
-      type: one_line
-      regex:
-        - "end of stream"
+  # The remote application sets its eRPC server up as a core without Zephyr does
+  sample.mpipe.jpeg_dec_multicore.erpc_c_setup:
+    extra_args:
+      - jpeg_dec_multicore_SHIELD="rk055hdmipi4ma0"
+      - remote_CONFIG_JPEG_DEC_REMOTE_ERPC_C_SETUP=y

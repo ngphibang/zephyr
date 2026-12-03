@@ -43,17 +43,31 @@ Elements
   waits for the decoded one. Its negotiation hooks are served by the remote core as well.
 - ``mpipe_disp_sink`` renders decoded frames to the display.
 
-The remote core runs the ``remote`` application of this sample: an eRPC server that
-implements the two interfaces the client speaks and decodes with the ``jpegdec`` module.
-Both sides are generated from the same interface definitions:
+The remote core runs the ``remote`` application of this sample, which decodes with the
+``jpegdec`` module. It does not enable this framework: it serves the client element with a
+*function server*, a small helper that an application without the framework adds to its build
+with the CMake function ``mpipe_erpc_function_server()``. The application gives the helper a
+table with the video formats its function takes and gives and the function that processes
+one buffer, here the decoding of one frame. The helper answers every call of the client
+element with it: it keeps what each client element opened, answers the format negotiation
+from the table, and handles the cache around the buffers the two cores share. See
+:zephyr_file:`include/zephyr/mpipe/erpc/mpipe_func_server.h`.
+
+The calls travel over eRPC. Both sides are generated from the same interface definitions:
 :zephyr_file:`subsys/mpipe/erpc/mpipe_stream.erpc` for the buffers and the states, which
 every client element uses, and :zephyr_file:`subsys/mpipe/erpc/vid/mpipe_vid_format.erpc` for
-the video formats. The server uses neither this framework nor any Zephyr service but the
-transport, as the firmware of a core that runs neither would. The client element opens the
-decoder on the server and is given an instance, which goes with each of its calls: this is how
-one server, on one endpoint and in one thread, can run several client elements.
+the video formats. The client element opens the decoder on the server and is given an
+instance, which goes with each of its calls: this is how one server, on one endpoint and in
+one thread, can run several client elements.
 :zephyr:code-sample:`mpipe-tee-decode-multicore` shows the other case, a remote core that runs
 pipelines of its own.
+
+A core that does not run Zephyr uses the same helper, with the transport of its own software
+kit and the setup functions of eRPC. The remote application shows that form too: with
+``CONFIG_JPEG_DEC_REMOTE_ERPC_C_SETUP`` it creates the transport and the server of eRPC and
+polls the server itself, and gives the helper the two functions that handle the cache of the
+core. The function server and the decoder are the same in both forms. Build it by adding
+``-Dremote_CONFIG_JPEG_DEC_REMOTE_ERPC_C_SETUP=y``.
 
 Input
 *****

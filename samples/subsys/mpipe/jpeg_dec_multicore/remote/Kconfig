@@ -1,0 +1,13 @@
+# Copyright 2026 NXP
+# SPDX-License-Identifier: Apache-2.0
+
+config JPEG_DEC_REMOTE_ERPC_C_SETUP
+	bool "Set the eRPC server up with the C functions of eRPC"
+	help
+	  Create the transport and the server with the C functions of eRPC
+	  and poll the server in the application, as a core that does not
+	  run Zephyr does, where the application otherwise calls
+	  mpipe_erpc_func_server_run(). The function server and the decoder
+	  are the same in both cases.
+
+source "Kconfig.zephyr"
