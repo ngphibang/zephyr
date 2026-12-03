@@ -240,27 +240,27 @@ int main(void)
 	}
 
 	ret = mpipe_object_set_properties((struct mpipe_object *)&tee,
-					  MPIPE_PROP_BASE_TEE_SRC_PADS_NUM, &branches,
-					  MPIPE_PROP_LIST_END);
+					  MPIPE_PROP_BASE_TEE_SRC_PADS_NUM,
+					  MPIPE_PROP_INT(branches), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
 	}
 
 	/* One frame in flight per branch is enough to overlap the two cores */
 	ret = mpipe_object_set_properties((struct mpipe_object *)&dec_queue,
-					  MPIPE_PROP_BASE_QUEUE_SIZE, &queue_size,
+					  MPIPE_PROP_BASE_QUEUE_SIZE, MPIPE_PROP_INT(queue_size),
 					  MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
 	}
 	ret = mpipe_object_set_properties((struct mpipe_object *)&check_queue,
-					  MPIPE_PROP_BASE_QUEUE_SIZE, &queue_size,
+					  MPIPE_PROP_BASE_QUEUE_SIZE, MPIPE_PROP_INT(queue_size),
 					  MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
 	}
 	ret = mpipe_object_set_properties((struct mpipe_object *)&rec_queue,
-					  MPIPE_PROP_BASE_QUEUE_SIZE, &queue_size,
+					  MPIPE_PROP_BASE_QUEUE_SIZE, MPIPE_PROP_INT(queue_size),
 					  MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
@@ -274,7 +274,7 @@ int main(void)
 	}
 
 	ret = mpipe_object_set_properties((struct mpipe_object *)&overlay,
-					  MPIPE_PROP_VID_OVERLAY_MODE, &overlay_mode,
+					  MPIPE_PROP_VID_OVERLAY_MODE, MPIPE_PROP_INT(overlay_mode),
 					  MPIPE_PROP_VID_OVERLAY_DRAW_CB, &hud,
 					  MPIPE_PROP_LIST_END);
 	if (ret < 0) {
