@@ -80,7 +80,7 @@ int main(void)
 		goto err;
 	}
 
-	(void)mpipe_erpc_vid_server_run(servers, ARRAY_SIZE(servers), CAM_ENDPOINT);
+	(void)mpipe_erpc_vid_server_run(servers, ARRAY_SIZE(servers), NULL, CAM_ENDPOINT);
 
 err:
 	LOG_ERR("Aborting sample");
