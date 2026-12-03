@@ -406,25 +406,27 @@ int main(void)
 	 * draws in it, the runner at the lowest priority so a slow model starves nothing
 	 */
 	ret = mpipe_object_set_properties(
-		(struct mpipe_object *)&queue_nn, MPIPE_PROP_BASE_QUEUE_SIZE, &nn_queue_size,
-		MPIPE_PROP_BASE_QUEUE_LEAK, &nn_queue_leak, MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY,
-		&frame_queue_priority, MPIPE_PROP_LIST_END);
+		(struct mpipe_object *)&queue_nn, MPIPE_PROP_BASE_QUEUE_SIZE,
+		MPIPE_PROP_INT(nn_queue_size), MPIPE_PROP_BASE_QUEUE_LEAK,
+		MPIPE_PROP_INT(nn_queue_leak), MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY,
+		MPIPE_PROP_INT(frame_queue_priority), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
 	}
 
-	ret = mpipe_object_set_properties(
-		(struct mpipe_object *)&queue_tensor, MPIPE_PROP_BASE_QUEUE_SIZE, &nn_queue_size,
-		MPIPE_PROP_BASE_QUEUE_LEAK, &nn_queue_leak, MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY,
-		&nn_thread_priority, MPIPE_PROP_LIST_END);
+	ret = mpipe_object_set_properties((struct mpipe_object *)&queue_tensor,
+					  MPIPE_PROP_BASE_QUEUE_SIZE, MPIPE_PROP_INT(nn_queue_size),
+					  MPIPE_PROP_BASE_QUEUE_LEAK, MPIPE_PROP_INT(nn_queue_leak),
+					  MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY,
+					  MPIPE_PROP_INT(nn_thread_priority), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
 	}
 
 	/* The display branch queue: one slot, so the camera pool stays within the CSI's four */
 	ret = mpipe_object_set_properties((struct mpipe_object *)&queue_d,
-					  MPIPE_PROP_BASE_QUEUE_SIZE, &display_queue_size,
-					  MPIPE_PROP_LIST_END);
+					  MPIPE_PROP_BASE_QUEUE_SIZE,
+					  MPIPE_PROP_INT(display_queue_size), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
 	}
@@ -433,8 +435,8 @@ int main(void)
 	static const int32_t zero_point = CONFIG_SAMPLE_NN_INPUT_ZERO_POINT;
 
 	ret = mpipe_object_set_properties((struct mpipe_object *)&nn_converter,
-					  MPIPE_PROP_NN_CONVERTER_ZERO_POINT, &zero_point,
-					  MPIPE_PROP_LIST_END);
+					  MPIPE_PROP_NN_CONVERTER_ZERO_POINT,
+					  MPIPE_PROP_INT(zero_point), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
 	}
@@ -447,9 +449,10 @@ int main(void)
 		goto err;
 	}
 
-	ret = mpipe_object_set_properties(
-		(struct mpipe_object *)&nn_decoder, MPIPE_PROP_NN_DECODER_TYPE, &decode_type,
-		MPIPE_PROP_NN_DECODER_THRESHOLD, &threshold, MPIPE_PROP_LIST_END);
+	ret = mpipe_object_set_properties((struct mpipe_object *)&nn_decoder,
+					  MPIPE_PROP_NN_DECODER_TYPE, MPIPE_PROP_INT(decode_type),
+					  MPIPE_PROP_NN_DECODER_THRESHOLD, &threshold,
+					  MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
 	}
@@ -458,9 +461,9 @@ int main(void)
 	ret = mpipe_object_set_properties((struct mpipe_object *)&overlay,
 		MPIPE_PROP_VID_OVERLAY_DRAW_CB, &draw,
 		IF_ENABLED(CONFIG_SAMPLE_OVERLAY_PLANE,
-			   (MPIPE_PROP_VID_OVERLAY_MODE, &overlay_mode,
-			    MPIPE_PROP_VID_OVERLAY_WIDTH, &overlay_width,
-			    MPIPE_PROP_VID_OVERLAY_HEIGHT, &overlay_height,))
+			   (MPIPE_PROP_VID_OVERLAY_MODE, MPIPE_PROP_INT(overlay_mode),
+			    MPIPE_PROP_VID_OVERLAY_WIDTH, MPIPE_PROP_INT(overlay_width),
+			    MPIPE_PROP_VID_OVERLAY_HEIGHT, MPIPE_PROP_INT(overlay_height),))
 		MPIPE_PROP_LIST_END);
 	/* clang-format on */
 	if (ret < 0) {
@@ -470,15 +473,15 @@ int main(void)
 #if defined(CONFIG_SAMPLE_OVERLAY_PLANE)
 	/* The video on the background plane, the boxes blended over it by their pixel alpha */
 	ret = mpipe_object_set_properties((struct mpipe_object *)&disp_sink,
-					  MPIPE_PROP_DISP_SINK_PLANE, &video_plane,
+					  MPIPE_PROP_DISP_SINK_PLANE, MPIPE_PROP_INT(video_plane),
 					  MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
 	}
 	ret = mpipe_object_set_properties((struct mpipe_object *)&overlay_disp_sink,
-					  MPIPE_PROP_DISP_SINK_PLANE, &overlay_plane,
-					  MPIPE_PROP_DISP_SINK_BLEND_MODE, &overlay_blend,
-					  MPIPE_PROP_LIST_END);
+					  MPIPE_PROP_DISP_SINK_PLANE, MPIPE_PROP_INT(overlay_plane),
+					  MPIPE_PROP_DISP_SINK_BLEND_MODE,
+					  MPIPE_PROP_INT(overlay_blend), MPIPE_PROP_LIST_END);
 #else
 	ret = mpipe_object_set_properties((struct mpipe_object *)&app_sink,
 					  MPIPE_PROP_BASE_APP_SINK_CB, &cb, MPIPE_PROP_LIST_END);
