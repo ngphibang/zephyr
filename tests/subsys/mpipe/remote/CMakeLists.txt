@@ -7,3 +7,10 @@ project(mpipe_remote_test)
 
 file(GLOB app_sources src/*.c)
 target_sources(app PRIVATE ${app_sources})
+
+# The function server needs no eRPC: its logic is built here as an
+# application without the Multimedia Pipeline builds it, from its sources.
+target_sources(app PRIVATE
+  ${ZEPHYR_BASE}/subsys/mpipe/erpc/func_server/mpipe_func_server.c
+  ${ZEPHYR_BASE}/subsys/mpipe/erpc/func_server/mpipe_func_server_vid.c
+)

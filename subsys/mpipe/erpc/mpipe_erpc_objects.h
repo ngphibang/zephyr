@@ -27,6 +27,24 @@ extern "C" {
 #endif
 
 /*
+ * Number of eRPC servers: those of the pipeline servers, and those an
+ * application built without mpipe asks for with MPIPE_ERPC_FUNC_SERVERS_NUM,
+ * for its function servers.
+ */
+#if defined(CONFIG_MPIPE_ERPC_SERVER)
+#define MPIPE_ERPC_OBJECTS_PIPELINE_SERVERS_NUM CONFIG_MPIPE_ERPC_SERVERS_NUM
+#else
+#define MPIPE_ERPC_OBJECTS_PIPELINE_SERVERS_NUM 0
+#endif
+
+#if !defined(MPIPE_ERPC_FUNC_SERVERS_NUM)
+#define MPIPE_ERPC_FUNC_SERVERS_NUM 0
+#endif
+
+#define MPIPE_ERPC_OBJECTS_SERVERS_NUM                                                             \
+	(MPIPE_ERPC_OBJECTS_PIPELINE_SERVERS_NUM + MPIPE_ERPC_FUNC_SERVERS_NUM)
+
+/*
  * The IPC service instance of a channel or a server that names none: the one
  * of the erpc-ipc alias, NULL when the devicetree has no such alias.
  */

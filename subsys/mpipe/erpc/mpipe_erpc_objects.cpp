@@ -216,7 +216,7 @@ struct client_slot clients[CONFIG_MPIPE_ERPC_ENDPOINTS_NUM];
 uint8_t clients_used;
 #endif /* CONFIG_MPIPE_ERPC */
 
-#if defined(CONFIG_MPIPE_ERPC_SERVER)
+#if MPIPE_ERPC_OBJECTS_SERVERS_NUM > 0
 /* Answers the stream interface with the functions of the C code */
 class stream_handler : public MpipeStream_interface
 {
@@ -260,9 +260,9 @@ struct server_slot {
 	ManuallyConstructed<MpipeStream_service> service;
 };
 
-struct server_slot servers[CONFIG_MPIPE_ERPC_SERVERS_NUM];
+struct server_slot servers[MPIPE_ERPC_OBJECTS_SERVERS_NUM];
 uint8_t servers_used;
-#endif /* CONFIG_MPIPE_ERPC_SERVER */
+#endif /* MPIPE_ERPC_OBJECTS_SERVERS_NUM > 0 */
 
 } /* namespace */
 
@@ -343,7 +343,7 @@ int32_t mpipe_erpc_objects_stream_eos(erpc_client_t client, uint32_t instance)
 }
 #endif /* CONFIG_MPIPE_ERPC */
 
-#if defined(CONFIG_MPIPE_ERPC_SERVER)
+#if MPIPE_ERPC_OBJECTS_SERVERS_NUM > 0
 erpc_server_t
 mpipe_erpc_objects_server_create(const struct device *ipc, const char *ept_name,
 				 const struct mpipe_erpc_objects_stream_handler *handler, void *ctx)
@@ -383,4 +383,4 @@ erpc_status_t mpipe_erpc_objects_server_run(erpc_server_t server)
 {
 	return reinterpret_cast<SimpleServer *>(server)->run();
 }
-#endif /* CONFIG_MPIPE_ERPC_SERVER */
+#endif /* MPIPE_ERPC_OBJECTS_SERVERS_NUM > 0 */
