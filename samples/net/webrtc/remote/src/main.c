@@ -88,7 +88,7 @@ int main(void)
 		return 0;
 	}
 
-	ret = mpipe_erpc_vid_server_run(servers, ARRAY_SIZE(servers), DECODER_ENDPOINT);
+	ret = mpipe_erpc_vid_server_run(servers, ARRAY_SIZE(servers), NULL, DECODER_ENDPOINT);
 	LOG_ERR("The server stopped (%d)", ret);
 
 	return 0;

@@ -502,7 +502,7 @@ static int media_build_display(struct Media *media)
 #if defined(CONFIG_ZEPHYRTC_DECODER_REMOTE)
 	/* The client waits here for the server of the second core */
 	if (ret == 0) {
-		ret = mpipe_erpc_vid_channel_get(DECODER_ENDPOINT, 0U, &channel);
+		ret = mpipe_erpc_vid_channel_get(NULL, DECODER_ENDPOINT, 0U, &channel);
 	}
 	if (ret == 0) {
 		ret = mpipe_vid_transform_client_init(&media->decoder, CODEC_ID, &channel);
