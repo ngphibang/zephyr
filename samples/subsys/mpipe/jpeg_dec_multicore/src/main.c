@@ -193,8 +193,8 @@ int main(void)
 		uint8_t queue_size = 1;
 
 		ret = mpipe_object_set_properties((struct mpipe_object *)&queue,
-						  MPIPE_PROP_BASE_QUEUE_SIZE, &queue_size,
-						  MPIPE_PROP_LIST_END);
+						  MPIPE_PROP_BASE_QUEUE_SIZE,
+						  MPIPE_PROP_INT(queue_size), MPIPE_PROP_LIST_END);
 	}
 	if (ret < 0) {
 		goto err;
