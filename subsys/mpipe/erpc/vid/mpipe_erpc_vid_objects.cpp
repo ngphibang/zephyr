@@ -12,6 +12,7 @@
 #include "erpc_manually_constructed.hpp"
 
 #include "mpipe_vid_format_client.hpp"
+#include "../mpipe_erpc_objects.h"
 #include "mpipe_erpc_vid_objects.h"
 #include "mpipe_vid_format_server.hpp"
 
@@ -61,7 +62,14 @@ int32_t mpipe_erpc_vid_objects_transform_cap(erpc_client_t client, uint32_t inst
 }
 #endif /* CONFIG_MPIPE_ERPC_VID */
 
+/* A video service for each server that can need one */
 #if defined(CONFIG_MPIPE_ERPC_VID_SERVER)
+#define VID_SERVICES_NUM MPIPE_ERPC_OBJECTS_SERVERS_NUM
+#else
+#define VID_SERVICES_NUM MPIPE_ERPC_FUNC_SERVERS_NUM
+#endif
+
+#if VID_SERVICES_NUM > 0
 namespace
 {
 
@@ -112,7 +120,7 @@ struct service_slot {
 	ManuallyConstructed<MpipeVidFormat_service> service;
 };
 
-struct service_slot services[CONFIG_MPIPE_ERPC_SERVERS_NUM];
+struct service_slot services[VID_SERVICES_NUM];
 atomic_t services_used;
 
 } /* namespace */
@@ -131,4 +139,4 @@ void *mpipe_erpc_vid_objects_service_create(
 
 	return static_cast<Service *>(services[index].service.get());
 }
-#endif /* CONFIG_MPIPE_ERPC_VID_SERVER */
+#endif /* VID_SERVICES_NUM > 0 */
