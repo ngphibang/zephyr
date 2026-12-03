@@ -12,10 +12,10 @@
 #include <zephyr/mpipe/disp/mpipe_disp_sink.h>
 #include <zephyr/mpipe/vid/mpipe_vid_src.h>
 #include <zephyr/mpipe/utils/mpipe_player.h>
-#if DT_HAS_CHOSEN(zephyr_jpegdec) || DT_HAS_CHOSEN(zephyr_videotrans)
+#if defined(CONFIG_VIDEO_JPEG_DECODER) || DT_HAS_CHOSEN(zephyr_videotrans)
 #include <zephyr/mpipe/vid/mpipe_vid_transform.h>
 #endif
-#if DT_HAS_CHOSEN(zephyr_jpegdec)
+#if defined(CONFIG_VIDEO_JPEG_DECODER)
 #include <zephyr/mpipe/vid/mpipe_vid_convert.h>
 #endif
 #include <zephyr/sys/util_macro.h>
@@ -41,7 +41,7 @@ int main(void)
 #if defined(CONFIG_MPIPE_BASE_CAPS_FILTER)
 	static struct mpipe_caps_filter caps_filter;
 #endif
-#if (DT_HAS_CHOSEN(zephyr_jpegdec))
+#if defined(CONFIG_VIDEO_JPEG_DECODER)
 	static struct mpipe_vid_transform jpeg_dec;
 	static struct mpipe_vid_convert vid_conv;
 #endif
@@ -122,7 +122,7 @@ int main(void)
 #endif
 
 	/* JPEG decoder element */
-#if (DT_HAS_CHOSEN(zephyr_jpegdec))
+#if defined(CONFIG_VIDEO_JPEG_DECODER)
 	ret = mpipe_vid_transform_init(&jpeg_dec, JPEG_DEC_ID);
 	if (ret < 0) {
 		goto err;
@@ -163,9 +163,9 @@ int main(void)
 			(struct mpipe_element *)&vid_src,
 			IF_ENABLED(CONFIG_MPIPE_BASE_CAPS_FILTER,
 				   ((struct mpipe_element *)&caps_filter,))
-			IF_ENABLED(DT_HAS_CHOSEN(zephyr_jpegdec),
+			IF_ENABLED(CONFIG_VIDEO_JPEG_DECODER,
 				   ((struct mpipe_element *)&jpeg_dec,))
-			IF_ENABLED(DT_HAS_CHOSEN(zephyr_jpegdec),
+			IF_ENABLED(CONFIG_VIDEO_JPEG_DECODER,
 				   ((struct mpipe_element *)&vid_conv,))
 			IF_ENABLED(DT_HAS_CHOSEN(zephyr_videotrans),
 				   ((struct mpipe_element *)&vid_trans,))
@@ -178,9 +178,9 @@ int main(void)
 	ret = mpipe_element_link((struct mpipe_element *)&vid_src,
 			IF_ENABLED(CONFIG_MPIPE_BASE_CAPS_FILTER,
 				   ((struct mpipe_element *)&caps_filter,))
-			IF_ENABLED(DT_HAS_CHOSEN(zephyr_jpegdec),
+			IF_ENABLED(CONFIG_VIDEO_JPEG_DECODER,
 				   ((struct mpipe_element *)&jpeg_dec,))
-			IF_ENABLED(DT_HAS_CHOSEN(zephyr_jpegdec),
+			IF_ENABLED(CONFIG_VIDEO_JPEG_DECODER,
 				   ((struct mpipe_element *)&vid_conv,))
 			IF_ENABLED(DT_HAS_CHOSEN(zephyr_videotrans),
 				   ((struct mpipe_element *)&vid_trans,))

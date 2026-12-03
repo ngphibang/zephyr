@@ -9,3 +9,9 @@
 		zephyr,jpegdec = &jpegdec;
 	};
 };
+
+/* The video buffers are taken from this memory */
+&sram_shared_code0 {
+	compatible = "zephyr,memory-region", "mmio-sram";
+	zephyr,memory-region = "SRAM_SHARED0";
+};

@@ -77,6 +77,16 @@ config VIDEO_ROTATION_ANGLE
 	help
 	   Specify one of these values {0, 90, 180, 270} in degree to rotate the video frame
 
+DT_CHOSEN_Z_JPEGDEC := zephyr,jpegdec
+
+config VIDEO_JPEG_DECODER
+	bool "Decode the JPEG frames of the source"
+	depends on $(dt_chosen_enabled,$(DT_CHOSEN_Z_JPEGDEC))
+	help
+	  Add the JPEG decoder of the board, the zephyr,jpegdec chosen node,
+	  and a pixel format converter between the source and the display,
+	  for a source that gives JPEG frames.
+
 config PROP_NUM_BUFS
 	int "Number of buffers the source provides before stopping"
 	default 0
