@@ -15,6 +15,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include <zephyr/device.h>
+#include <zephyr/devicetree.h>
+
 #include "erpc_client_setup.h"
 #include "erpc_common.h"
 #include "erpc_server_setup.h"
@@ -24,18 +27,26 @@ extern "C" {
 #endif
 
 /*
- * Bring up this core's side of the IPC link the clients and servers use. It
- * does not wait for an endpoint, so it may be called at boot. 0 when the link
- * is up, already or now, else a negative errno.
+ * The IPC service instance of a channel or a server that names none: the one
+ * of the erpc-ipc alias, NULL when the devicetree has no such alias.
  */
-int mpipe_erpc_objects_link_up(void);
+#define MPIPE_ERPC_OBJECTS_DEFAULT_IPC DEVICE_DT_GET_OR_NULL(DT_ALIAS(erpc_ipc))
 
 /*
- * Create an eRPC client on an endpoint of its own. The call returns once the
- * server on the other core has bound the endpoint. NULL when every client is
- * taken or when the transport could not be initialized.
+ * Bring up this core's side of an IPC link, the one of an IPC service
+ * instance. It does not wait for an endpoint, so it may be called at boot. 0
+ * when the link is up, already or now, else a negative errno.
  */
-erpc_client_t mpipe_erpc_objects_client_create(const char *ept_name, uint32_t init_delay_ms,
+int mpipe_erpc_objects_link_up(const struct device *ipc);
+
+/*
+ * Create an eRPC client on an endpoint of its own, on an IPC service instance.
+ * The call returns once the server on the other core has bound the endpoint.
+ * NULL when every client is taken or when the transport could not be
+ * initialized.
+ */
+erpc_client_t mpipe_erpc_objects_client_create(const struct device *ipc, const char *ept_name,
+					       uint32_t init_delay_ms,
 					       client_error_handler_t error_handler);
 
 /*
@@ -64,13 +75,15 @@ struct mpipe_erpc_objects_stream_handler {
 };
 
 /*
- * Create an eRPC server on an endpoint of its own, with the stream interface
- * answered by the handler. The call returns once the client on the other core
- * has bound the endpoint. NULL when every server is taken or when the
- * transport could not be initialized.
+ * Create an eRPC server on an endpoint of its own, on an IPC service instance,
+ * with the stream interface answered by the handler. The call returns once the
+ * client on the other core has bound the endpoint. NULL when every server is
+ * taken or when the transport could not be initialized.
  */
-erpc_server_t mpipe_erpc_objects_server_create(
-	const char *ept_name, const struct mpipe_erpc_objects_stream_handler *handler, void *ctx);
+erpc_server_t
+mpipe_erpc_objects_server_create(const struct device *ipc, const char *ept_name,
+				 const struct mpipe_erpc_objects_stream_handler *handler,
+				 void *ctx);
 
 /* Add the service of another interface to a server */
 void mpipe_erpc_objects_server_add_service(erpc_server_t server, void *service);

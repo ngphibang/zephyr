@@ -161,7 +161,7 @@ CodecFactory *get_codec_factory(void)
 }
 
 /*
- * The endpoints are registered from several threads and share the instance:
+ * The endpoints are registered from several threads and may share an instance:
  * it is opened under the lock, as an instance being opened by another thread
  * refuses the registration.
  */
@@ -169,7 +169,7 @@ int link_up(const struct device *ipc)
 {
 	int ret;
 
-	if (!device_is_ready(ipc)) {
+	if (ipc == NULL || !device_is_ready(ipc)) {
 		return -ENODEV;
 	}
 
@@ -180,11 +180,9 @@ int link_up(const struct device *ipc)
 	return (ret == -EALREADY) ? 0 : ret;
 }
 
-bool ipc_link_open(struct ipc_link *link, const char *ept_name, uint32_t init_delay_ms,
-		   k_timeout_t rx_timeout)
+bool ipc_link_open(struct ipc_link *link, const struct device *ipc, const char *ept_name,
+		   uint32_t init_delay_ms, k_timeout_t rx_timeout)
 {
-	const struct device *ipc = DEVICE_DT_GET(DT_ALIAS(erpc_ipc));
-
 	/* Up since the channel or the server was created, unless that failed then */
 	if (link_up(ipc) != 0) {
 		return false;
@@ -268,13 +266,14 @@ uint8_t servers_used;
 
 } /* namespace */
 
-int mpipe_erpc_objects_link_up(void)
+int mpipe_erpc_objects_link_up(const struct device *ipc)
 {
-	return link_up(DEVICE_DT_GET(DT_ALIAS(erpc_ipc)));
+	return link_up(ipc);
 }
 
 #if defined(CONFIG_MPIPE_ERPC)
-erpc_client_t mpipe_erpc_objects_client_create(const char *ept_name, uint32_t init_delay_ms,
+erpc_client_t mpipe_erpc_objects_client_create(const struct device *ipc, const char *ept_name,
+					       uint32_t init_delay_ms,
 					       client_error_handler_t error_handler)
 {
 	struct client_slot *slot = NULL;
@@ -286,7 +285,8 @@ erpc_client_t mpipe_erpc_objects_client_create(const char *ept_name, uint32_t in
 	}
 	(void)k_mutex_unlock(&objects_lock);
 
-	if (slot == NULL || !ipc_link_open(&slot->link, ept_name, init_delay_ms, CALL_TIMEOUT)) {
+	if (slot == NULL ||
+	    !ipc_link_open(&slot->link, ipc, ept_name, init_delay_ms, CALL_TIMEOUT)) {
 		return NULL;
 	}
 
@@ -344,8 +344,9 @@ int32_t mpipe_erpc_objects_stream_eos(erpc_client_t client, uint32_t instance)
 #endif /* CONFIG_MPIPE_ERPC */
 
 #if defined(CONFIG_MPIPE_ERPC_SERVER)
-erpc_server_t mpipe_erpc_objects_server_create(
-	const char *ept_name, const struct mpipe_erpc_objects_stream_handler *handler, void *ctx)
+erpc_server_t
+mpipe_erpc_objects_server_create(const struct device *ipc, const char *ept_name,
+				 const struct mpipe_erpc_objects_stream_handler *handler, void *ctx)
 {
 	struct server_slot *slot = NULL;
 
@@ -357,7 +358,7 @@ erpc_server_t mpipe_erpc_objects_server_create(
 	(void)k_mutex_unlock(&objects_lock);
 
 	/* A server waits for its next call for as long as it takes */
-	if (slot == NULL || !ipc_link_open(&slot->link, ept_name, 0U, K_FOREVER)) {
+	if (slot == NULL || !ipc_link_open(&slot->link, ipc, ept_name, 0U, K_FOREVER)) {
 		return NULL;
 	}
 

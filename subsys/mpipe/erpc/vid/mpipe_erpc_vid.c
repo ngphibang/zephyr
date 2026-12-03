@@ -153,12 +153,12 @@ static const struct mpipe_vid_rpc_format_api mpipe_erpc_vid_format_api = {
 	.transform_cap = mpipe_erpc_vid_format_transform_cap,
 };
 
-int mpipe_erpc_vid_channel_get(const char *ept_name, uint32_t function,
+int mpipe_erpc_vid_channel_get(const struct device *ipc, const char *ept_name, uint32_t function,
 			       struct mpipe_vid_rpc_channel *vid_channel)
 {
 	__ASSERT_NO_MSG(vid_channel != NULL);
 
-	vid_channel->channel = mpipe_erpc_channel_get(ept_name, function);
+	vid_channel->channel = mpipe_erpc_channel_get(ipc, ept_name, function);
 	if (vid_channel->channel == NULL) {
 		return -ENOMEM;
 	}

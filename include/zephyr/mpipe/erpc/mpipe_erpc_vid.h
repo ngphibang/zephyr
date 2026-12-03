@@ -20,6 +20,8 @@
 
 #include <stdint.h>
 
+#include <zephyr/device.h>
+
 #include <zephyr/mpipe/vid/mpipe_vid_rpc.h>
 
 struct mpipe_pipeline_server;
@@ -34,6 +36,8 @@ struct mpipe_pipeline_server;
  *
  * Available with @kconfig{CONFIG_MPIPE_ERPC_VID}.
  *
+ * @param ipc The IPC service instance that links to the core of the server,
+ *            or NULL for the one of the @c erpc-ipc devicetree alias.
  * @param ept_name Name of the IPC service endpoint, the one the server of
  *                 the element registers. The string must remain valid.
  * @param function What the element runs on the server, a number the server
@@ -42,9 +46,10 @@ struct mpipe_pipeline_server;
  * @param[out] vid_channel The video channel.
  *
  * @retval 0 Success
- * @retval -ENOMEM No eRPC channel or endpoint is left
+ * @retval -ENOMEM No eRPC channel or endpoint is left, or no IPC service
+ *                 instance is named and the devicetree has no @c erpc-ipc alias
  */
-int mpipe_erpc_vid_channel_get(const char *ept_name, uint32_t function,
+int mpipe_erpc_vid_channel_get(const struct device *ipc, const char *ept_name, uint32_t function,
 			       struct mpipe_vid_rpc_channel *vid_channel);
 
 /**
@@ -69,6 +74,9 @@ int mpipe_erpc_vid_channel_get(const char *ept_name, uint32_t function,
  * @param servers The pipeline servers, initialized. The array must remain
  *                valid.
  * @param num_servers Number of pipeline servers.
+ * @param ipc The IPC service instance that links to the core of the client
+ *            elements, or NULL for the one of the @c erpc-ipc devicetree
+ *            alias.
  * @param ept_name Name of the IPC service endpoint, the one the client
  *                 elements use. The string must remain valid.
  *
@@ -76,7 +84,7 @@ int mpipe_erpc_vid_channel_get(const char *ept_name, uint32_t function,
  * @retval -EIO The transport could not be brought up, or failed
  */
 int mpipe_erpc_vid_server_run(struct mpipe_pipeline_server *const *servers, uint32_t num_servers,
-			      const char *ept_name);
+			      const struct device *ipc, const char *ept_name);
 
 /** @} */
 

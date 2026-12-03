@@ -38,6 +38,8 @@
 
 #include <stdint.h>
 
+#include <zephyr/device.h>
+
 #include <zephyr/mpipe/mpipe_rpc_channel.h>
 
 #include "erpc_client_setup.h"
@@ -57,6 +59,12 @@ struct mpipe_pipeline_server;
  * The channel is connected when the element opens it: that call returns once
  * the server on the other core has bound the endpoint and opened the function.
  *
+ * An image that has servers on several cores has an IPC service instance for
+ * each of them, and each channel names the one of its server. Two instances
+ * may each carry an endpoint of the same name.
+ *
+ * @param ipc The IPC service instance that links to the core of the server,
+ *            or NULL for the one of the @c erpc-ipc devicetree alias.
  * @param ept_name Name of the endpoint, the one the server registers. The
  *                 string must remain valid.
  * @param function What the element runs on the server, a number the server
@@ -64,9 +72,11 @@ struct mpipe_pipeline_server;
  *
  * @return The channel, or NULL when @kconfig{CONFIG_MPIPE_ERPC_CHANNELS_NUM}
  *         channels or @kconfig{CONFIG_MPIPE_ERPC_ENDPOINTS_NUM} endpoints are
- *         taken already.
+ *         taken already, or when @p ipc is NULL and the devicetree has no
+ *         @c erpc-ipc alias.
  */
-struct mpipe_rpc_channel *mpipe_erpc_channel_get(const char *ept_name, uint32_t function);
+struct mpipe_rpc_channel *mpipe_erpc_channel_get(const struct device *ipc, const char *ept_name,
+						 uint32_t function);
 
 /**
  * @brief Take the eRPC client of a channel for one call.
@@ -124,14 +134,19 @@ struct mpipe_erpc_server;
  * @param pipelines The pipeline servers, which must remain valid.
  * @param num_pipelines Number of pipeline servers, at most
  *                      @ref MPIPE_RPC_SERVER_MAX_PIPELINES.
+ * @param ipc The IPC service instance that links to the core of the client
+ *            elements, or NULL for the one of the @c erpc-ipc devicetree
+ *            alias.
  * @param ept_name Name of the endpoint, the one the client elements use.
  *
  * @return The server, or NULL when @kconfig{CONFIG_MPIPE_ERPC_SERVERS_NUM}
- *         servers are taken already or when the transport could not be
- *         initialized.
+ *         servers are taken already, when the transport could not be
+ *         initialized, or when @p ipc is NULL and the devicetree has no
+ *         @c erpc-ipc alias.
  */
 struct mpipe_erpc_server *mpipe_erpc_server_create(struct mpipe_pipeline_server *const *pipelines,
-						   uint32_t num_pipelines, const char *ept_name);
+						   uint32_t num_pipelines, const struct device *ipc,
+						   const char *ept_name);
 
 /**
  * @brief Get the pipeline server of an instance.
