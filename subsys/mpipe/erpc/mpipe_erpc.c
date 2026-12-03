@@ -14,6 +14,17 @@
 #include <zephyr/mpipe/erpc/mpipe_erpc.h>
 
 #include "mpipe_erpc_objects.h"
+#include "mpipe_stream_common.h"
+
+/* The transition crosses the wire as its numeric value */
+BUILD_ASSERT((int)MPIPE_RPC_STATE_CHANGE_READY_TO_PAUSED ==
+	     (int)MPIPE_STATE_CHANGE_READY_TO_PAUSED);
+BUILD_ASSERT((int)MPIPE_RPC_STATE_CHANGE_PAUSED_TO_READY ==
+	     (int)MPIPE_STATE_CHANGE_PAUSED_TO_READY);
+BUILD_ASSERT((int)MPIPE_RPC_STATE_CHANGE_PAUSED_TO_PLAYING ==
+	     (int)MPIPE_STATE_CHANGE_PAUSED_TO_PLAYING);
+BUILD_ASSERT((int)MPIPE_RPC_STATE_CHANGE_PLAYING_TO_PAUSED ==
+	     (int)MPIPE_STATE_CHANGE_PLAYING_TO_PAUSED);
 
 LOG_MODULE_REGISTER(mpipe_erpc, CONFIG_MPIPE_LOG_LEVEL);
 
