@@ -19,6 +19,7 @@ tests:
     - ek_ra8d1/r7fa8d1bhecbd
     - mm_swiftio
     - arduino_nicla_vision/stm32h747xx/m7
+    - mimxrt700_evk/mimxrt798s/cm33_cpu0
     integration_platforms:
     - native_sim/native/64
     - mimxrt1064_evk/mimxrt1064
@@ -32,6 +33,26 @@ tests:
     - platform:frdm_mcxn236/mcxn236:SHIELD="dvp_20pin_ov7670;lcd_par_s035_8080"
     - platform:stm32h7b3i_dk:SHIELD="st_b_cams_omv_mb1683"
     - platform:ek_ra8d1/r7fa8d1bhecbd:SHIELD="dvp_20pin_ov7670;rtkmipilcdb00000be"
+    - platform:mimxrt700_evk/mimxrt798s/cm33_cpu0:SHIELD="dvp_20pin_ov7670;rk055hdmipi4ma0"
+    extra_configs:
+    - CONFIG_TEST=y
+    - CONFIG_PROP_NUM_BUFS=10
+    harness: console
+    harness_config:
+      type: one_line
+      regex:
+      - "end of stream"
+  sample.mpipe.cam_disp.jpeg:
+    tags:
+    - mpipe
+    - video
+    - samples
+    platform_allow:
+    - mimxrt700_evk/mimxrt798s/cm33_cpu0
+    extra_args:
+    - SNIPPET="video-sw-generator"
+    - SHIELD="rk055hdmipi4ma0"
+    - EXTRA_CONF_FILE="overlay-jpeg.conf"
     extra_configs:
     - CONFIG_TEST=y
     - CONFIG_PROP_NUM_BUFS=10

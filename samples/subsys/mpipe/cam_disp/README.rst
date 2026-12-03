@@ -33,8 +33,9 @@ the board provides:
 - **Caps filter** *(optional)* - enforces a specific video format, resolution,
   and/or frame rate. Without it the pipeline still works but uses the default
   negotiated format.
-- **JPEG decoder and pixel format converter** *(when the board has a
-  ``zephyr,jpegdec`` node)* - decode in hardware, then convert the decoder's
+- **JPEG decoder and pixel format converter** *(optional, with
+  ``overlay-jpeg.conf`` on a board that has a ``zephyr,jpegdec`` node)* - for a
+  source that gives JPEG frames: decode in hardware, then convert the decoder's
   output to what the panel accepts.
 - **Video transform** *(when the board has a ``zephyr,videotrans`` node)* -
   applies processing such as 90-degree rotation.
@@ -57,6 +58,9 @@ Supported boards and camera modules include:
 
 - :zephyr:board:`stm32h7b3i_dk`
   with the :ref:`st_b_cams_omv_mb1683` shield and a compatible camera module.
+
+- :zephyr:board:`mimxrt700_evk`
+  with any ``arducam,dvp-20pin-connector`` camera module such as :ref:`dvp_20pin_ov7670`.
 
 Also :zephyr:board:`arduino_nicla_vision` can be used in this sample as capture device, in that case
 The user can transfer the captured frames through on board USB.
@@ -125,6 +129,28 @@ using the :ref:`st_b_cams_omv_mb1683` shield with a compatible camera module:
    :zephyr-app: samples/subsys/mpipe/cam_disp
    :board: stm32h7b3i_dk
    :shield: st_b_cams_omv_mb1683
+   :goals: build
+   :compact:
+
+For :zephyr:board:`mimxrt700_evk`, build this sample application with the following commands,
+using the :ref:`dvp_20pin_ov7670` and the ``rk055hdmipi4ma0`` panel connected to the board:
+
+.. zephyr-app-commands::
+   :zephyr-app: samples/subsys/mpipe/cam_disp
+   :board: mimxrt700_evk/mimxrt798s/cm33_cpu0
+   :shield: dvp_20pin_ov7670,rk055hdmipi4ma0
+   :goals: build
+   :compact:
+
+The same board can decode JPEG frames with its hardware decoder. Without a camera that gives
+them, the video software pattern generator does:
+
+.. zephyr-app-commands::
+   :zephyr-app: samples/subsys/mpipe/cam_disp
+   :board: mimxrt700_evk/mimxrt798s/cm33_cpu0
+   :shield: rk055hdmipi4ma0
+   :snippets: video-sw-generator
+   :gen-args: -DEXTRA_CONF_FILE=overlay-jpeg.conf
    :goals: build
    :compact:
 
