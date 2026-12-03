@@ -72,9 +72,9 @@ struct mpipe_vid_rpc_format_api {
 	 * @brief Transform a capability to the opposite pad, transform clients only
 	 *
 	 * @param channel Channel of the client element
-	 * @param direction Pad to transform from
+	 * @param direction Pad to transform the capability to
 	 * @param ind Index to iterate through the transformed capabilities
-	 * @param vfc Input video format capability
+	 * @param vfc Video format capability on the opposite pad of @p direction
 	 * @param[out] other_vfc Transformed video format capability
 	 *
 	 * @return 0 on success, a negative errno on failure or past the last capability
