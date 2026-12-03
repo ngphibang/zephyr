@@ -233,18 +233,19 @@ int main(void)
 	 */
 	struct mpipe_object *queue_nn_obj = (struct mpipe_object *)&queue_nn;
 
-	ret = mpipe_object_set_properties(queue_nn_obj, MPIPE_PROP_BASE_QUEUE_SIZE, &nn_queue_size,
-					  MPIPE_PROP_BASE_QUEUE_LEAK, &nn_queue_leak,
+	ret = mpipe_object_set_properties(queue_nn_obj, MPIPE_PROP_BASE_QUEUE_SIZE,
+					  MPIPE_PROP_INT(nn_queue_size), MPIPE_PROP_BASE_QUEUE_LEAK,
+					  MPIPE_PROP_INT(nn_queue_leak),
 					  MPIPE_PROP_BASE_QUEUE_THREAD_PRIORITY,
-					  &nn_thread_priority, MPIPE_PROP_LIST_END);
+					  MPIPE_PROP_INT(nn_thread_priority), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
 	}
 
 	/* The display branch queue: one slot, so the camera pool stays within the CSI's four */
 	ret = mpipe_object_set_properties((struct mpipe_object *)&queue_d,
-					  MPIPE_PROP_BASE_QUEUE_SIZE, &display_queue_size,
-					  MPIPE_PROP_LIST_END);
+					  MPIPE_PROP_BASE_QUEUE_SIZE,
+					  MPIPE_PROP_INT(display_queue_size), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
 	}
@@ -253,8 +254,8 @@ int main(void)
 	static const int32_t zero_point = CONFIG_SAMPLE_NN_INPUT_ZERO_POINT;
 
 	ret = mpipe_object_set_properties((struct mpipe_object *)&nn_converter,
-					  MPIPE_PROP_NN_CONVERTER_ZERO_POINT, &zero_point,
-					  MPIPE_PROP_LIST_END);
+					  MPIPE_PROP_NN_CONVERTER_ZERO_POINT,
+					  MPIPE_PROP_INT(zero_point), MPIPE_PROP_LIST_END);
 	if (ret < 0) {
 		goto err;
 	}
