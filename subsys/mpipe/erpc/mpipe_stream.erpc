@@ -22,8 +22,7 @@
  * endpoint and in one thread; it then answers one call at a time. Elements
  * whose servers must work at the same time use an endpoint each.
  *
- * The state transition values match enum mpipe_state_change. A server needs
- * no Zephyr or mpipe header.
+ * A server needs no Zephyr or mpipe header.
  */
 
 program mpipe_stream
@@ -36,6 +35,18 @@ enum mpipe_rpc_pad_direction {
 	MPIPE_RPC_PAD_UNKNOWN = 0,
 	MPIPE_RPC_PAD_SRC = 1,
 	MPIPE_RPC_PAD_SINK = 2
+}
+
+/*
+ * State transition a client element takes its server through. The values match
+ * enum mpipe_state_change and cross the wire as uint8. READY to PAUSED is not
+ * sent: the element opens its function and applies its format then.
+ */
+enum mpipe_rpc_state_change {
+	MPIPE_RPC_STATE_CHANGE_READY_TO_PAUSED = 1,
+	MPIPE_RPC_STATE_CHANGE_PAUSED_TO_READY = 4,
+	MPIPE_RPC_STATE_CHANGE_PAUSED_TO_PLAYING = 6,
+	MPIPE_RPC_STATE_CHANGE_PLAYING_TO_PAUSED = 9
 }
 
 /*
@@ -68,6 +79,7 @@ interface MpipeStream {
 	 */
 	@error_return(-5)
 	mpipe_stream_process(in uint32 instance, in uint32 in_buf, in uint32 in_sz, in uint32 out_buf, in uint32 out_cap, out uint32 out_sz) -> int32
+	/* The transition is one of enum mpipe_rpc_state_change */
 	@error_return(-5)
 	mpipe_stream_set_state(in uint32 instance, in uint8 transition) -> int32
 	/*
