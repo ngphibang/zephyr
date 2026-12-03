@@ -7,33 +7,45 @@
 /*
  * Server of a video transform client: decodes the JPEG frames the
  * pipeline on the other core hands over by address into RGB565.
+ *
+ * This core does not run the Multimedia Pipeline. A function server answers
+ * the calls of the client element: the application gives it the formats of
+ * its function and the function that processes one buffer.
  */
 
-#include <errno.h>
-#include <stdbool.h>
 #include <stdint.h>
 
-#include <zephyr/cache.h>
 #include <zephyr/sys/printk.h>
 #include <zephyr/sys/util.h>
 #include <zephyr/video/formats.h>
-#include <zephyr/video/types.h>
+
+#include <zephyr/mpipe/erpc/mpipe_erpc_func_server.h>
 
 #include <JPEGDEC.h>
+
+#if defined(CONFIG_JPEG_DEC_REMOTE_ERPC_C_SETUP)
+#include <zephyr/cache.h>
+
+#include <zephyr/mpipe/erpc/mpipe_erpc_func_c_server.h>
 
 #include "erpc_mbf_setup.h"
 #include "erpc_server_setup.h"
 #include "erpc_transport_setup.h"
 #include "c_mpipe_stream_server.h"
 #include "c_mpipe_vid_format_server.h"
-#include "mpipe_stream_common.h"
-#include "mpipe_vid_format_common.h"
+#endif
+
+/* The endpoint of the video transform client on the other core */
+#define JPEG_DEC_ENDPOINT "mpipe_vid_transform"
+
+/* Client elements the server can run the decoder for */
+#define JPEG_DEC_MAX_INSTANCES 2U
 
 #define JPEG_DEC_SIZE_MIN  64U
 #define JPEG_DEC_SIZE_MAX  8192U
 #define JPEG_DEC_SIZE_STEP 16U
 
-#define JPEG_DEC_FORMAT_CAP(pixfmt)                                                                \
+#define JPEG_DEC_CAP(pixfmt, bpp, is_compressed)                                                   \
 	{                                                                                          \
 		.pixelformat = (pixfmt),                                                           \
 		.width_min = JPEG_DEC_SIZE_MIN,                                                    \
@@ -42,287 +54,140 @@
 		.height_max = JPEG_DEC_SIZE_MAX,                                                   \
 		.width_step = JPEG_DEC_SIZE_STEP,                                                  \
 		.height_step = JPEG_DEC_SIZE_STEP,                                                 \
+		.bits_per_pixel = (bpp),                                                           \
+		.compressed = (is_compressed),                                                     \
 	}
 
-static const mpipe_rpc_video_format_cap in_caps[] = {
-	JPEG_DEC_FORMAT_CAP(VIDEO_PIX_FMT_JPEG),
-};
-
-static const mpipe_rpc_video_format_cap out_caps[] = {
-	JPEG_DEC_FORMAT_CAP(VIDEO_PIX_FMT_RGB565),
-};
-
-/* The one function of this server */
-#define FUNCTION_JPEG_DEC 0U
-
-/* Client elements the server can run the decoder for */
-#define MAX_INSTANCES 2U
-
-/* What the server keeps for each client element */
-struct instance {
-	bool open;
-	mpipe_rpc_video_format out_fmt;
-};
-
-static struct instance instances[MAX_INSTANCES];
 /* The calls are answered one at a time: one decoder serves every instance */
 static JPEGIMAGE jpg;
 
-static struct instance *instance_of(uint32_t instance)
-{
-	if (instance >= ARRAY_SIZE(instances) || !instances[instance].open) {
-		return NULL;
-	}
-
-	return &instances[instance];
-}
-
-static void error_handler(erpc_status_t err, uint32_t function_id)
-{
-	if (err == kErpcStatus_Success) {
-		return;
-	}
-
-	printk("eRPC error %d in function %u\n", (int)err, function_id);
-}
-
 /*
- * Each client element opens the function it runs and is given an instance,
- * which goes with every later call: one server, on one endpoint and in one
- * thread, runs several client elements, each with its own state.
+ * The one thing written for the pipeline of the other core: decode the frame
+ * it hands over. The function server has checked the call and takes care of
+ * the cache around the two buffers.
  */
-int32_t mpipe_stream_open(uint32_t function, uint32_t *instance)
+static int jpeg_dec_process(struct mpipe_func_instance *inst, const void *in, uint32_t in_size,
+			    void *out, uint32_t out_capacity, uint32_t *out_size)
 {
-	*instance = 0U;
+	uint32_t size;
 
-	if (function != FUNCTION_JPEG_DEC) {
-		return -ENOENT;
+	if (in == NULL || out == NULL) {
+		return -MPIPE_FUNC_EINVAL;
 	}
 
-	for (uint32_t i = 0; i < ARRAY_SIZE(instances); i++) {
-		if (!instances[i].open) {
-			instances[i].open = true;
-			*instance = i;
-			return 0;
-		}
-	}
-
-	return -ENOMEM;
-}
-
-int32_t mpipe_vid_format_get_buf_caps(uint32_t instance, uint8_t direction, uint8_t *min_buffers,
-				      uint16_t *buf_align)
-{
-	ARG_UNUSED(direction);
-
-	if (instance_of(instance) == NULL) {
-		return -EINVAL;
-	}
-
-	*min_buffers = 1;
-	/* The decoder reads and writes bytes: no alignment constraint */
-	*buf_align = 1;
-
-	return 0;
-}
-
-int32_t mpipe_vid_format_get_caps(uint32_t instance, uint8_t direction, uint8_t ind,
-				  mpipe_rpc_video_format_cap vfc[1])
-{
-	const mpipe_rpc_video_format_cap *caps;
-	uint8_t num;
-
-	if (instance_of(instance) == NULL) {
-		return -EINVAL;
-	}
-
-	if (direction == MPIPE_RPC_PAD_SINK) {
-		caps = in_caps;
-		num = ARRAY_SIZE(in_caps);
-	} else if (direction == MPIPE_RPC_PAD_SRC) {
-		caps = out_caps;
-		num = ARRAY_SIZE(out_caps);
-	} else {
-		return -EINVAL;
-	}
-
-	if (ind >= num) {
-		return -ERANGE;
-	}
-
-	*vfc = caps[ind];
-
-	return 0;
-}
-
-int32_t mpipe_vid_format_set(uint32_t instance, mpipe_rpc_video_format fmt[1])
-{
-	struct instance *inst = instance_of(instance);
-	const mpipe_rpc_video_format_cap *caps;
-	uint8_t num;
-	uint8_t i;
-
-	if (inst == NULL) {
-		return -EINVAL;
-	}
-
-	if (fmt->type == VIDEO_BUF_TYPE_INPUT) {
-		caps = in_caps;
-		num = ARRAY_SIZE(in_caps);
-	} else if (fmt->type == VIDEO_BUF_TYPE_OUTPUT) {
-		caps = out_caps;
-		num = ARRAY_SIZE(out_caps);
-	} else {
-		return -EINVAL;
-	}
-
-	for (i = 0; i < num; i++) {
-		if (fmt->pixelformat == caps[i].pixelformat && fmt->width >= caps[i].width_min &&
-		    fmt->width <= caps[i].width_max && fmt->height >= caps[i].height_min &&
-		    fmt->height <= caps[i].height_max) {
-			break;
-		}
-	}
-
-	if (i == num) {
-		return -ENOTSUP;
-	}
-
-	if (fmt->type == VIDEO_BUF_TYPE_INPUT) {
-		/* One byte per pixel bounds the MJPEG frames this sample plays */
-		fmt->pitch = 0;
-		fmt->size = fmt->width * fmt->height;
-	} else {
-		fmt->pitch = fmt->width * 2U;
-		fmt->size = fmt->pitch * fmt->height;
-		inst->out_fmt = *fmt;
-	}
-
-	return 0;
-}
-
-int32_t mpipe_vid_format_transform_cap(uint32_t instance, uint8_t direction, uint16_t ind,
-				       const mpipe_rpc_video_format_cap vfc[1],
-				       mpipe_rpc_video_format_cap other_vfc[1])
-{
-	if (instance_of(instance) == NULL) {
-		return -EINVAL;
-	}
-
-	*other_vfc = *vfc;
-
-	if (direction == MPIPE_RPC_PAD_SRC && vfc->pixelformat == VIDEO_PIX_FMT_JPEG &&
-	    ind < ARRAY_SIZE(out_caps)) {
-		other_vfc->pixelformat = out_caps[ind].pixelformat;
-	} else if (direction == MPIPE_RPC_PAD_SINK && vfc->pixelformat == VIDEO_PIX_FMT_RGB565 &&
-		   ind < ARRAY_SIZE(in_caps)) {
-		other_vfc->pixelformat = in_caps[ind].pixelformat;
-	} else {
-		return -EINVAL;
-	}
-
-	return 0;
-}
-
-int32_t mpipe_stream_process(uint32_t instance, uint32_t in_buf, uint32_t in_sz, uint32_t out_buf,
-			     uint32_t out_cap, uint32_t *out_sz)
-{
-	const struct instance *inst = instance_of(instance);
-
-	*out_sz = 0U;
-
-	if (inst == NULL || out_cap < inst->out_fmt.size) {
-		return -EINVAL;
-	}
-
-	/* The frames live in shared memory the other core wrote: bypass this core's cache */
-	sys_cache_data_invd_range((void *)(uintptr_t)in_buf, in_sz);
-
-	if (JPEGDEC_openRAM(&jpg, (uint8_t *)(uintptr_t)in_buf, (int)in_sz, NULL) == 0) {
+	if (JPEGDEC_openRAM(&jpg, (uint8_t *)(uintptr_t)in, (int)in_size, NULL) == 0) {
 		printk("JPEG open failed\n");
-		return -EINVAL;
+		return -MPIPE_FUNC_EINVAL;
 	}
 
-	JPEGDEC_setFramebuffer(&jpg, (void *)(uintptr_t)out_buf);
+	/* The output is RGB565: two bytes per pixel */
+	size = (uint32_t)JPEGDEC_getWidth(&jpg) * (uint32_t)JPEGDEC_getHeight(&jpg) * 2U;
 
-	switch (inst->out_fmt.pixelformat) {
-	case VIDEO_PIX_FMT_RGB565:
-		JPEGDEC_setPixelType(&jpg, JPEGD_PIXEL_RGB565_LE);
-		break;
-	default:
+	/* The format the client element applied is in the instance */
+	if (inst->vid_out.pixelformat != VIDEO_PIX_FMT_RGB565 || size > out_capacity) {
 		JPEGDEC_close(&jpg);
-		return -ENOTSUP;
+		return -MPIPE_FUNC_ENOTSUP;
 	}
+
+	JPEGDEC_setFramebuffer(&jpg, out);
+	JPEGDEC_setPixelType(&jpg, JPEGD_PIXEL_RGB565_LE);
 
 	if (JPEGDEC_decode(&jpg, 0, 0, 0) == 0) {
 		printk("JPEG decode failed\n");
 		JPEGDEC_close(&jpg);
-		return -EIO;
+		return -MPIPE_FUNC_EINVAL;
 	}
 
-	/* The output is RGB565: two bytes per pixel */
-	*out_sz = (uint32_t)JPEGDEC_getWidth(&jpg) * (uint32_t)JPEGDEC_getHeight(&jpg) * 2U;
-
-	/* Push the decoded frame out of this core's cache for the other core */
-	sys_cache_data_flush_range((void *)(uintptr_t)out_buf, *out_sz);
-
 	JPEGDEC_close(&jpg);
+
+	*out_size = size;
 
 	return 0;
 }
 
-int32_t mpipe_stream_set_state(uint32_t instance, uint8_t transition)
+#if defined(CONFIG_JPEG_DEC_REMOTE_ERPC_C_SETUP)
+/* The frames live in memory the other core writes and reads: bypass this core's cache */
+static void jpeg_dec_invalidate(void *addr, uint32_t size)
 {
-	/* Nothing to prepare or to release between two runs */
-	ARG_UNUSED(transition);
-
-	return (instance_of(instance) != NULL) ? 0 : -EINVAL;
+	(void)sys_cache_data_invd_range(addr, size);
 }
 
-int32_t mpipe_stream_eos(uint32_t instance)
+static void jpeg_dec_flush(void *addr, uint32_t size)
 {
-	/* Each frame is decoded on its own: nothing is held back at the end */
-	return (instance_of(instance) != NULL) ? 0 : -EINVAL;
+	(void)sys_cache_data_flush_range(addr, size);
 }
+
+/*
+ * What an application does itself on a core that does not run Zephyr: the
+ * cache of its core, the transport and the server of eRPC, and the loop.
+ */
+static int jpeg_dec_serve(struct mpipe_func_server *server)
+{
+	erpc_transport_t transport;
+	erpc_server_t erpc_server;
+	erpc_status_t status;
+
+	server->invalidate = jpeg_dec_invalidate;
+	server->flush = jpeg_dec_flush;
+	mpipe_erpc_func_c_server_bind(server);
+
+	transport = erpc_transport_zephyr_ipc_remote_init(JPEG_DEC_ENDPOINT, 0);
+	if (transport == NULL) {
+		return -MPIPE_FUNC_EINVAL;
+	}
+
+	erpc_server = erpc_server_init(transport, erpc_mbf_ipc_service_init(transport));
+	erpc_add_service_to_server(erpc_server, create_MpipeStream_service());
+	erpc_add_service_to_server(erpc_server, create_MpipeVidFormat_service());
+
+	do {
+		status = erpc_server_poll(erpc_server);
+	} while (status == kErpcStatus_Success);
+
+	return -(int)status;
+}
+#else
+static int jpeg_dec_serve(struct mpipe_func_server *server)
+{
+	return mpipe_erpc_func_server_run(server, NULL, JPEG_DEC_ENDPOINT);
+}
+#endif
 
 int main(void)
 {
-	erpc_transport_t transport;
-	erpc_mbf_t mbf;
-	erpc_server_t server;
-	erpc_service_t stream_service;
-	erpc_service_t format_service;
+	/* One byte per pixel bounds the MJPEG frames this sample plays */
+	static const struct mpipe_func_vid_cap in_caps[] = {
+		JPEG_DEC_CAP(VIDEO_PIX_FMT_JPEG, 8U, true),
+	};
+	static const struct mpipe_func_vid_cap out_caps[] = {
+		JPEG_DEC_CAP(VIDEO_PIX_FMT_RGB565, 16U, false),
+	};
+	static const struct mpipe_func_vid jpeg_dec_vid = {
+		.in_caps = in_caps,
+		.num_in_caps = ARRAY_SIZE(in_caps),
+		.out_caps = out_caps,
+		.num_out_caps = ARRAY_SIZE(out_caps),
+	};
+	/* A client element opens function 0, the only one, and gets an instance */
+	static const struct mpipe_func functions[] = {
+		{
+			.process = jpeg_dec_process,
+			.vid = &jpeg_dec_vid,
+			.max_instances = JPEG_DEC_MAX_INSTANCES,
+		},
+	};
+	static struct mpipe_func_instance instances[JPEG_DEC_MAX_INSTANCES];
+	static struct mpipe_func_server server;
+	int ret;
 
 	printk("Remote started\n");
 
-	transport = erpc_transport_zephyr_ipc_remote_init(CONFIG_ERPC_ENDPOINT_NAME, 0);
-	if (transport == NULL) {
-		printk("Failed to initialize the eRPC transport\n");
-		return 0;
-	}
+	mpipe_func_server_init(&server, functions, ARRAY_SIZE(functions), instances,
+			       ARRAY_SIZE(instances));
 
-	mbf = erpc_mbf_ipc_service_init(transport);
-	server = erpc_server_init(transport, mbf);
-	stream_service = create_MpipeStream_service();
-	format_service = create_MpipeVidFormat_service();
-	erpc_add_service_to_server(server, stream_service);
-	erpc_add_service_to_server(server, format_service);
-
-	for (;;) {
-		erpc_status_t status = erpc_server_poll(server);
-
-		if (status != kErpcStatus_Success) {
-			error_handler(status, 0);
-			break;
-		}
-	}
-
-	erpc_remove_service_from_server(server, format_service);
-	erpc_remove_service_from_server(server, stream_service);
-	destroy_MpipeVidFormat_service(format_service);
-	destroy_MpipeStream_service(stream_service);
-	erpc_server_stop(server);
-	erpc_server_deinit(server);
+	/* Answers the calls of the client elements: returns on an error only */
+	ret = jpeg_dec_serve(&server);
+	printk("No longer serving (%d)\n", ret);
 
 	return 0;
 }
