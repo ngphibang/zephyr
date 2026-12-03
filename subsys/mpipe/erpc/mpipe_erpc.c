@@ -71,6 +71,8 @@ void mpipe_erpc_error_handler(erpc_status_t err, uint32_t function_id)
 
 /* An endpoint and its eRPC client, shared by the channels that name the endpoint */
 struct mpipe_erpc_endpoint {
+	/* The IPC service instance the endpoint is on, and its name there */
+	const struct device *ipc;
 	const char *name;
 	erpc_client_t client;
 	/* The client makes one call at a time */
@@ -139,8 +141,9 @@ static int mpipe_erpc_channel_open(struct mpipe_rpc_channel *channel)
 
 	/* The first channel of the endpoint connects it */
 	if (endpoint->client == NULL) {
-		endpoint->client = mpipe_erpc_objects_client_create(
-			endpoint->name, CONFIG_MPIPE_ERPC_INIT_DELAY_MS, mpipe_erpc_error_handler);
+		endpoint->client = mpipe_erpc_objects_client_create(endpoint->ipc, endpoint->name,
+								    CONFIG_MPIPE_ERPC_INIT_DELAY_MS,
+								    mpipe_erpc_error_handler);
 	}
 
 	if (endpoint->client == NULL) {
@@ -229,14 +232,18 @@ static int mpipe_erpc_channel_eos(struct mpipe_rpc_channel *channel)
 	return ret;
 }
 
-/* The endpoint of that name, taken from the table when no channel named it yet */
-static struct mpipe_erpc_endpoint *mpipe_erpc_endpoint_get(const char *ept_name)
+/*
+ * The endpoint of that name on that instance, taken from the table when no
+ * channel named it yet. Two instances may each have an endpoint of one name.
+ */
+static struct mpipe_erpc_endpoint *mpipe_erpc_endpoint_get(const struct device *ipc,
+							   const char *ept_name)
 {
 	static struct mpipe_erpc_endpoint endpoints[CONFIG_MPIPE_ERPC_ENDPOINTS_NUM];
 	static uint8_t used;
 
 	for (uint8_t i = 0; i < used; i++) {
-		if (strcmp(endpoints[i].name, ept_name) == 0) {
+		if (endpoints[i].ipc == ipc && strcmp(endpoints[i].name, ept_name) == 0) {
 			return &endpoints[i];
 		}
 	}
@@ -245,6 +252,7 @@ static struct mpipe_erpc_endpoint *mpipe_erpc_endpoint_get(const char *ept_name)
 		return NULL;
 	}
 
+	endpoints[used].ipc = ipc;
 	endpoints[used].name = ept_name;
 	k_mutex_init(&endpoints[used].lock);
 	used++;
@@ -252,7 +260,8 @@ static struct mpipe_erpc_endpoint *mpipe_erpc_endpoint_get(const char *ept_name)
 	return &endpoints[used - 1U];
 }
 
-struct mpipe_rpc_channel *mpipe_erpc_channel_get(const char *ept_name, uint32_t function)
+struct mpipe_rpc_channel *mpipe_erpc_channel_get(const struct device *ipc, const char *ept_name,
+						 uint32_t function)
 {
 	static const struct mpipe_rpc_channel_api api = {
 		.open = mpipe_erpc_channel_open,
@@ -273,7 +282,17 @@ struct mpipe_rpc_channel *mpipe_erpc_channel_get(const char *ept_name, uint32_t 
 	 * side up after the other core has attached to the link loses the
 	 * announcement of the endpoints, which then never bind.
 	 */
-	ret = mpipe_erpc_objects_link_up();
+	if (ipc == NULL) {
+		ipc = MPIPE_ERPC_OBJECTS_DEFAULT_IPC;
+	}
+
+	if (ipc == NULL) {
+		LOG_ERR("No IPC service instance for %s: name one, or set the erpc-ipc alias",
+			ept_name);
+		return NULL;
+	}
+
+	ret = mpipe_erpc_objects_link_up(ipc);
 	if (ret != 0) {
 		LOG_WRN("The IPC link of %s is not up yet (%d)", ept_name, ret);
 	}
@@ -284,7 +303,7 @@ struct mpipe_rpc_channel *mpipe_erpc_channel_get(const char *ept_name, uint32_t 
 		LOG_ERR("No eRPC channel left for %s, see CONFIG_MPIPE_ERPC_CHANNELS_NUM",
 			ept_name);
 	} else {
-		channels[used].endpoint = mpipe_erpc_endpoint_get(ept_name);
+		channels[used].endpoint = mpipe_erpc_endpoint_get(ipc, ept_name);
 		if (channels[used].endpoint == NULL) {
 			LOG_ERR("No eRPC endpoint left for %s, see CONFIG_MPIPE_ERPC_ENDPOINTS_NUM",
 				ept_name);

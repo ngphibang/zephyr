@@ -131,7 +131,7 @@ static int32_t transform_cap(void *ctx, uint32_t instance, uint8_t direction, ui
 }
 
 int mpipe_erpc_vid_server_run(struct mpipe_pipeline_server *const *servers, uint32_t num_servers,
-			      const char *ept_name)
+			      const struct device *ipc, const char *ept_name)
 {
 	static const struct mpipe_erpc_vid_objects_handler handler = {
 		.get_buf_caps = get_buf_caps,
@@ -146,7 +146,7 @@ int mpipe_erpc_vid_server_run(struct mpipe_pipeline_server *const *servers, uint
 	__ASSERT_NO_MSG(ept_name != NULL);
 
 	/* Returns once a client element has bound the endpoint */
-	erpc_server = mpipe_erpc_server_create(servers, num_servers, ept_name);
+	erpc_server = mpipe_erpc_server_create(servers, num_servers, ipc, ept_name);
 	if (erpc_server == NULL) {
 		return -EIO;
 	}

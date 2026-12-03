@@ -69,7 +69,8 @@ static int32_t mpipe_erpc_server_eos(void *ctx, uint32_t instance)
 }
 
 struct mpipe_erpc_server *mpipe_erpc_server_create(struct mpipe_pipeline_server *const *pipelines,
-						   uint32_t num_pipelines, const char *ept_name)
+						   uint32_t num_pipelines, const struct device *ipc,
+						   const char *ept_name)
 {
 	static const struct mpipe_erpc_objects_stream_handler handler = {
 		.open = mpipe_erpc_server_open,
@@ -84,6 +85,16 @@ struct mpipe_erpc_server *mpipe_erpc_server_create(struct mpipe_pipeline_server 
 
 	__ASSERT_NO_MSG(ept_name != NULL);
 
+	if (ipc == NULL) {
+		ipc = MPIPE_ERPC_OBJECTS_DEFAULT_IPC;
+	}
+
+	if (ipc == NULL) {
+		LOG_ERR("No IPC service instance for %s: name one, or set the erpc-ipc alias",
+			ept_name);
+		return NULL;
+	}
+
 	index = atomic_inc(&used);
 	if (index >= ARRAY_SIZE(servers)) {
 		LOG_ERR("No eRPC server left for %s, see CONFIG_MPIPE_ERPC_SERVERS_NUM", ept_name);
@@ -95,7 +106,7 @@ struct mpipe_erpc_server *mpipe_erpc_server_create(struct mpipe_pipeline_server 
 			      K_MSEC(CONFIG_MPIPE_ERPC_SERVER_PRODUCE_TIMEOUT_MS));
 
 	/* Returns once the client on the other core has bound the endpoint */
-	server->erpc_server = mpipe_erpc_objects_server_create(ept_name, &handler, server);
+	server->erpc_server = mpipe_erpc_objects_server_create(ipc, ept_name, &handler, server);
 	if (server->erpc_server == NULL) {
 		LOG_ERR("Failed to bring up the eRPC server on %s", ept_name);
 		return NULL;
