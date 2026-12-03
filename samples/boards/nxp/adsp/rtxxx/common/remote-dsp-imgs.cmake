@@ -37,6 +37,7 @@ add_custom_command(
     --only-section=.bss
     --only-section=log_*_area
     --only-section=k_*_area
+    --only-section=net_buf_pool_area
     --only-section=*_api_area
     --only-section=nocache_load
 )
